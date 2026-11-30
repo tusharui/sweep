@@ -233,6 +233,35 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
         </div>
       </section>
 
+      <section className={`rounded-2xl bg-white p-4 ${border("reminders")}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-title text-black">Desktop notifications</h3>
+            <p className="mt-1 text-small text-black">
+              Optional review-only alerts. Clicking a notification returns you to Sweep for a scan;
+              nothing is deleted automatically.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-pressed={draft.desktopNotifications}
+            onClick={() =>
+              setDraft((current) => ({
+                ...current,
+                desktopNotifications: !current.desktopNotifications,
+              }))
+            }
+            className={`rounded-xl border-2 border-black px-4 py-2 text-small ${
+              draft.desktopNotifications
+                ? "bg-black text-white"
+                : "bg-white text-black hover:bg-black hover:text-white"
+            }`}
+          >
+            {draft.desktopNotifications ? "On" : "Off"}
+          </button>
+        </div>
+      </section>
+
       <section className={`rounded-2xl bg-white p-4 ${border("exclusions")}`}>
         <h3 className="text-title text-black">Never scan these folders</h3>
         <p className="mt-1 text-small text-black">

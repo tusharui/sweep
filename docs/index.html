@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sweep — safe desktop cleanup</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #fff;
+        color: #000;
+        font-family: "SF Pro Rounded", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+          "Helvetica Neue", Inter, "Segoe UI", Arial, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 48px 20px 72px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 32px;
+        font-weight: normal;
+        letter-spacing: -0.02em;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: 18px;
+        font-weight: normal;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      a {
+        color: #000;
+      }
+
+      .intro {
+        margin-top: 12px;
+        font-size: 16px;
+      }
+
+      .panel {
+        margin-top: 28px;
+        padding: 20px;
+        border: 2px solid #000;
+        border-radius: 18px;
+        background: #fff;
+      }
+
+      .downloads {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 10px 16px;
+        border: 2px solid #000;
+        border-radius: 12px;
+        background: #000;
+        color: #fff;
+        text-decoration: none;
+      }
+
+      .button:hover,
+      .button:focus-visible {
+        background: #fff;
+        color: #000;
+      }
+
+      .button.secondary {
+        background: #fff;
+        color: #000;
+      }
+
+      .button.secondary:hover,
+      .button.secondary:focus-visible {
+        background: #000;
+        color: #fff;
+      }
+
+      ul {
+        margin: 12px 0 0;
+        padding-left: 20px;
+      }
+
+      li {
+        margin: 6px 0;
+      }
+
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      footer {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 2px solid #000;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sweep</h1>
+      <p class="intro">
+        Find the biggest space-wasters and clean them up safely. You review everything. Files go
+        to the Recycle Bin or Trash, never permanent deletion.
+      </p>
+
+      <section class="panel">
+        <h2>Download</h2>
+        <p>Installers, signatures, checksums, and release notes are published on GitHub.</p>
+        <div class="downloads">
+          <a class="button" href="https://github.com/tusharui/sweep/releases/latest">Latest release</a>
+          <a class="button secondary" href="https://github.com/tusharui/sweep/releases">All releases</a>
+          <a class="button secondary" href="https://github.com/tusharui/sweep">Source</a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>What Sweep does</h2>
+        <ul>
+          <li>Scans only the folders you choose, like Downloads and Desktop.</li>
+          <li>Finds exact-content duplicates and groups cleanup candidates by reason.</li>
+          <li>Lets you adjust rules, exclude folders and file types, and protect files.</li>
+          <li>Starts fast with one-click presets and saves your own presets.</li>
+          <li>Shows progress, supports cancel, and restores the last scan summary.</li>
+          <li>Offers review-only reminders and optional desktop notifications.</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <h2>Safety first</h2>
+        <p>
+          No automatic cleanup. No permanent delete. No system folders. No cloud cleanup. No
+          analytics, accounts, ads, or paid plans.
+        </p>
+        <p>
+          Optional diagnostics include only the app version, operating system, and architecture.
+          Sweep never shares file names or paths.
+        </p>
+      </section>
+
+      <section class="panel">
+        <h2>Verify your download</h2>
+        <p>
+          Each release includes <code>SHA256SUMS-*.txt</code>. Compare the hash of your downloaded
+          installer before running it.
+        </p>
+      </section>
+
+      <footer>
+        <p>
+          <a href="https://github.com/tusharui/sweep/issues/new">Report an issue</a> ·
+          <a href="https://github.com/tusharui/sweep/blob/main/CHANGELOG.md">Changelog</a> ·
+          <a href="https://github.com/tusharui/sweep/blob/main/README.md">Documentation</a>
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

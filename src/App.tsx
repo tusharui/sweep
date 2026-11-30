@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
+import { check as checkForUpdate, Update } from "@tauri-apps/plugin-updater";
 import { CategoryTabs } from "./components/CategoryTabs";
 import { ConfirmDialog } from "./components/ConfirmDialog";
 import { DuplicateGroups } from "./components/DuplicateGroups";
 import { FolderSelection } from "./components/FolderSelection";
 import { HistoryView } from "./components/HistoryView";
+import { InfoDialog } from "./components/InfoDialog";
 import {
   AlertIcon,
   CheckIcon,
@@ -26,11 +28,15 @@ import { FileTable } from "./components/FileTable";
 import { SettingsView } from "./components/SettingsView";
 import { SummaryCard } from "./components/SummaryCard";
 import { ViewTabs } from "./components/ViewTabs";
+import { defaultDuplicateSelection, keptPathsFrom } from "./lib/duplicates";
 import { formatBytes, formatCount, formatDateTime } from "./lib/format";
+import { applyPresetRules } from "./lib/presets";
+import { isReminderDue } from "./lib/reminders";
 import type {
   AppState,
   CategoryFilter,
   CleanupResult,
+  Diagnostics,
   DuplicateGroup,
   PresetRules,
   ScanPreset,
@@ -59,6 +65,7 @@ const defaultSettings: Settings = {
   oldFileDays: 30,
   reminderFrequency: "off",
   storageAlertMb: 0,
+  desktopNotifications: false,
   excludedFolders: [],
   excludedExtensions: [],
   protectedPaths: [],
@@ -80,22 +87,6 @@ function toMessage(error: unknown): string {
   } catch {
     return "Something went wrong.";
   }
-}
-
-function defaultDuplicateSelection(groups: DuplicateGroup[]): Set<string> {
-  const selection = new Set<string>();
-
-  groups.forEach((group) => {
-    group.files.forEach((file) => {
-      if (file.path !== group.recommendedPath) selection.add(file.path);
-    });
-  });
-
-  return selection;
-}
-
-function keptPathsFrom(groups: DuplicateGroup[]): Record<string, string> {
-  return Object.fromEntries(groups.map((group) => [group.hash, group.recommendedPath]));
 }
 
 function Placeholder({
@@ -145,6 +136,13 @@ function App() {
   const [notice, setNotice] = useState<string | null>(null);
   const [cleanupResult, setCleanupResult] = useState<CleanupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const [updateMessage, setUpdateMessage] = useState<string | null>(null);
+  const [availableVersion, setAvailableVersion] = useState<string | null>(null);
+  const updateRef = useRef<Update | null>(null);
+  const notifiedRef = useRef<Set<string>>(new Set());
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
@@ -176,11 +174,13 @@ function App() {
     Promise.all([
       invoke<string[]>("default_folders"),
       invoke<AppState>("get_app_state"),
+      invoke<Diagnostics>("get_diagnostics"),
     ])
-      .then(([defaults, state]) => {
+      .then(([defaults, state, info]) => {
         if (!active) return;
 
         setAppState(state);
+        setDiagnostics(info);
         setDefaultFolders(defaults);
         const restored = state.lastScan;
         setFolders(restored?.folders?.length ? restored.folders : defaults);
@@ -254,32 +254,74 @@ function App() {
     [history],
   );
 
-  const reminderDue = useMemo(() => {
-    if (settings.reminderFrequency === "off") return false;
-    if (!lastScanAt) return true;
+  const reminderDue = useMemo(
+    () => isReminderDue(settings.reminderFrequency, lastScanAt),
+    [settings.reminderFrequency, lastScanAt],
+  );
 
-    const days = settings.reminderFrequency === "weekly" ? 7 : 30;
-    return Date.now() / 1000 - lastScanAt >= days * 86_400;
-  }, [settings.reminderFrequency, lastScanAt]);
+  useEffect(() => {
+    if (!settings.desktopNotifications || !appState) return;
+
+    async function notifyOnce(key: string, title: string, body: string) {
+      if (notifiedRef.current.has(key) || dismissedReminder === key) return;
+      notifiedRef.current.add(key);
+
+      try {
+        await invoke("notify_review", { title, body });
+      } catch {
+        // Notifications are optional; a failed notification never affects cleanup.
+      }
+    }
+
+    if (reminderDue && dismissedReminder !== "scan") {
+      void notifyOnce(
+        "scan",
+        "Sweep review reminder",
+        "Open Sweep to review cleanup candidates. Nothing is deleted automatically.",
+      );
+    }
+
+    if (storageAlert) {
+      const key = `storage:${storageAlert.folder}`;
+      void notifyOnce(
+        key,
+        `${storageAlert.folder} is growing`,
+        "Open Sweep to review what can be moved to the Recycle Bin.",
+      );
+    }
+  }, [
+    appState,
+    dismissedReminder,
+    lastScanAt,
+    reminderDue,
+    settings.desktopNotifications,
+    storageAlert,
+  ]);
 
   const commonFolders = defaultFolders.length > 0 ? defaultFolders : folders;
 
-  const builtinPresets = useMemo<ScanPreset[]>(
-    () => [
+  const builtinPresets = useMemo<ScanPreset[]>(() => {
+    const largeRules: PresetRules = { largeFileMb: 250 };
+    const largeThreshold = applyPresetRules(settings, largeRules).largeFileMb;
+
+    return [
       {
         id: "quick",
         name: "Quick Cleanup",
         description: "Downloads + Desktop",
         folders: commonFolders,
-        rules: { largeFileMb: settings.largeFileMb, oldFileDays: settings.oldFileDays },
+        rules: {
+          largeFileMb: settings.largeFileMb,
+          oldFileDays: settings.oldFileDays,
+        },
         builtin: true,
       },
       {
         id: "large",
         name: "Large Files",
-        description: "250 MB or more in Downloads + Desktop",
+        description: `${largeThreshold} MB or more in Downloads + Desktop`,
         folders: commonFolders,
-        rules: { largeFileMb: 250, oldFileDays: settings.oldFileDays },
+        rules: largeRules,
         builtin: true,
       },
       {
@@ -290,9 +332,8 @@ function App() {
         rules: null,
         builtin: true,
       },
-    ],
-    [commonFolders, folders, settings.largeFileMb, settings.oldFileDays],
-  );
+    ];
+  }, [commonFolders, folders, settings]);
 
   const savedPresets = useMemo<ScanPreset[]>(
     () =>
@@ -590,6 +631,56 @@ function App() {
     }
   }
 
+  async function checkUpdates() {
+    setUpdating(true);
+    setUpdateMessage(null);
+
+    try {
+      const previous = updateRef.current;
+      updateRef.current = null;
+      if (previous) await previous.close().catch(() => undefined);
+
+      const update = await checkForUpdate();
+      updateRef.current = update;
+
+      if (!update) {
+        setAvailableVersion(null);
+        setUpdateMessage("You're up to date.");
+        return;
+      }
+
+      setAvailableVersion(update.version);
+      setUpdateMessage(
+        update.body
+          ? `Version ${update.version} is available. ${update.body}`
+          : `Version ${update.version} is available. Review the release notes before installing.`,
+      );
+    } catch (reason) {
+      setAvailableVersion(null);
+      setUpdateMessage(`Update check failed: ${toMessage(reason)}`);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  async function installUpdate() {
+    const update = updateRef.current;
+    if (!update) return;
+
+    setUpdating(true);
+    setUpdateMessage("Downloading and installing the update...");
+
+    try {
+      await update.downloadAndInstall();
+      setAvailableVersion(null);
+      setUpdateMessage("Update installed. Reopen Sweep if it does not restart automatically.");
+    } catch (reason) {
+      setUpdateMessage(`Update install failed: ${toMessage(reason)}`);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-white text-black">
       <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-5 py-6 lg:px-8">
@@ -611,15 +702,26 @@ function App() {
               </p>
             </div>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1.5 text-small font-normal text-black">
-            <ShieldIcon className="h-4 w-4" />
-            Recycle Bin only — no permanent delete
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setInfoOpen(true)}
+              className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1.5 text-small font-normal text-black hover:bg-black hover:text-white"
+            >
+              <ShieldIcon className="h-4 w-4" />
+              Help / About
+            </button>
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1.5 text-small font-normal text-black">
+              <ShieldIcon className="h-4 w-4" />
+              Recycle Bin only — no permanent delete
+            </div>
           </div>
         </header>
 
         {error && (
           <div
             role="alert"
+            aria-live="assertive"
             className="flex items-start gap-3 rounded-xl border-2 border-black px-4 py-3 text-body font-normal text-black"
           >
             <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
@@ -636,7 +738,11 @@ function App() {
         )}
 
         {notice && (
-          <div className="flex items-start gap-3 rounded-xl border-2 border-dashed border-black px-4 py-3 text-body text-black">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-start gap-3 rounded-xl border-2 border-dashed border-black px-4 py-3 text-body text-black"
+          >
             <CheckIcon className="mt-0.5 h-5 w-5 shrink-0" />
             <span className="flex-1">{notice}</span>
             <button
@@ -691,6 +797,8 @@ function App() {
 
         {cleanupResult && (cleanupResult.moved > 0 || cleanupResult.failed.length > 0) && (
           <div
+            role="status"
+            aria-live="polite"
             className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-body font-normal text-black ${
               cleanupResult.failed.length > 0 ? "border-dashed border-black" : "border-black"
             }`}
@@ -757,7 +865,13 @@ function App() {
               onScan={() => void runScan()}
               onCancel={() => void cancelScan()}
             />
-            <QuickActions onOpen={openSettings} />
+            <QuickActions
+              onOpen={openSettings}
+              onHelp={() => {
+                setUpdateMessage(null);
+                setInfoOpen(true);
+              }}
+            />
           </aside>
 
           <main className="flex min-w-0 flex-col gap-5">
@@ -815,7 +929,11 @@ function App() {
                   )}
 
                   {scanState === "scanning" && (
-                    <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center"
+                    >
                       <SpinnerIcon className="h-8 w-8 text-black" />
                       <p className="text-title text-black">Scanning your folders...</p>
                       <p className="text-body text-black">
@@ -916,7 +1034,11 @@ function App() {
                   )}
 
                   {scanState === "scanning" && (
-                    <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center"
+                    >
                       <SpinnerIcon className="h-8 w-8 text-black" />
                       <p className="text-title text-black">Comparing file contents...</p>
                       <p className="text-body text-black">
@@ -986,6 +1108,18 @@ function App() {
       </div>
 
       {onboardingOpen && <Onboarding onFinish={() => void finishOnboarding()} />}
+
+      {infoOpen && (
+        <InfoDialog
+          diagnostics={diagnostics}
+          updating={updating}
+          updateMessage={updateMessage}
+          availableVersion={availableVersion}
+          onCheckUpdates={() => void checkUpdates()}
+          onInstallUpdate={() => void installUpdate()}
+          onClose={() => setInfoOpen(false)}
+        />
+      )}
 
       {confirmOpen && (
         <ConfirmDialog

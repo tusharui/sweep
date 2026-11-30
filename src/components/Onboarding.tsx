@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CATEGORY_LABELS, CATEGORY_EXPLANATIONS, type Category } from "../types";
+import { useDialogFocus } from "../lib/useDialogFocus";
 import { CheckIcon, ShieldIcon } from "./icons";
 
 interface OnboardingProps {
@@ -17,11 +18,14 @@ const categoryOrder: Category[] = [
 ];
 
 export function Onboarding({ onFinish }: OnboardingProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const [step, setStep] = useState(0);
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-white p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"

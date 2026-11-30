@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "tauri-app",
-  "version": "0.1.0",
-  "identifier": "com.sweep.tauri-app",
+  "productName": "Sweep",
+  "version": "1.0.0",
+  "identifier": "com.sweep.app",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -32,6 +32,29 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Sweep",
+    "copyright": "Copyright © 2026 Sweep",
+    "category": "Utility",
+    "shortDescription": "Safe, review-first cleanup for folders you choose",
+    "longDescription": "Sweep finds large files, duplicates, old screenshots, and unused archives in the folders you pick. Every cleanup is reviewed first and files go to the Recycle Bin or Trash, never permanent deletion.",
+    "homepage": "https://github.com/tusharui/sweep",
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+    "windows": {
+      "wix": {
+        "upgradeCode": "5E6DC230-9635-4E78-BA2B-4B15FE2FAA52"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/tusharui/sweep/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJEMUQzN0VEODExQzM4QUIKUldTck9CeUI3VGNkTFgycEpXTmwrM3hCV0VGQXVSa2l2VVEranRmREE5QnZYK1BSY1dEeFFINzkK"
+    }
   }
 }

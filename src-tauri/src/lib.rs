@@ -13,6 +13,7 @@ use std::{
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
+use tauri_plugin_notification::NotificationExt;
 use walkdir::WalkDir;
 
 static ACTIVE_SCAN: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
@@ -47,6 +48,7 @@ struct Settings {
     old_file_days: u64,
     reminder_frequency: String,
     storage_alert_mb: u64,
+    desktop_notifications: bool,
     excluded_folders: Vec<String>,
     excluded_extensions: Vec<String>,
     protected_paths: Vec<String>,
@@ -59,6 +61,7 @@ impl Default for Settings {
             old_file_days: 30,
             reminder_frequency: "off".to_string(),
             storage_alert_mb: 0,
+            desktop_notifications: false,
             excluded_folders: Vec::new(),
             excluded_extensions: Vec::new(),
             protected_paths: Vec::new(),
@@ -166,12 +169,55 @@ struct CleanupResult {
     freed_bytes: u64,
 }
 
+#[derive(Debug, PartialEq)]
+enum CleanupCheck {
+    Ready { path: PathBuf, size: u64 },
+    Skip { path: String, error: String },
+}
+
+fn check_cleanup_path(
+    path: &str,
+    seen: &mut HashSet<String>,
+    settings: &Settings,
+) -> Option<CleanupCheck> {
+    if !seen.insert(path.to_string()) {
+        return None;
+    }
+
+    let file = PathBuf::from(path);
+    if is_excluded(&file, settings) {
+        return Some(CleanupCheck::Skip {
+            path: path.to_string(),
+            error: "Protected or excluded in Sweep settings".to_string(),
+        });
+    }
+
+    if !file.is_file() {
+        return Some(CleanupCheck::Skip {
+            path: path.to_string(),
+            error: "File no longer exists or is not a regular file".to_string(),
+        });
+    }
+
+    let size = fs::metadata(&file).map(|metadata| metadata.len()).unwrap_or(0);
+    Some(CleanupCheck::Ready { path: file, size })
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StorageAlert {
     folder: String,
     bytes: u64,
     threshold_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Diagnostics {
+    app_name: String,
+    app_version: String,
+    os: String,
+    arch: String,
 }
 
 fn state_path() -> Result<PathBuf, String> {
@@ -799,38 +845,23 @@ fn trash_blocking(paths: Vec<String>) -> Result<CleanupResult, String> {
     let mut failed = Vec::new();
 
     for path in paths {
-        if !seen.insert(path.clone()) {
-            continue;
-        }
+        let check = match check_cleanup_path(&path, &mut seen, &settings) {
+            Some(check) => check,
+            None => continue,
+        };
 
-        let file = PathBuf::from(&path);
-        if is_excluded(&file, &settings) {
-            failed.push(TrashFailure {
-                path,
-                error: "Protected or excluded in Sweep settings".to_string(),
-            });
-            continue;
-        }
-
-        if !file.is_file() {
-            failed.push(TrashFailure {
-                path,
-                error: "File no longer exists or is not a regular file".to_string(),
-            });
-            continue;
-        }
-
-        let size = fs::metadata(&file).map(|metadata| metadata.len()).unwrap_or(0);
-
-        match trash::delete(&file) {
-            Ok(()) => {
-                moved += 1;
-                freed_bytes += size;
-            }
-            Err(error) => failed.push(TrashFailure {
-                path,
-                error: error.to_string(),
-            }),
+        match check {
+            CleanupCheck::Skip { path, error } => failed.push(TrashFailure { path, error }),
+            CleanupCheck::Ready { path, size } => match trash::delete(&path) {
+                Ok(()) => {
+                    moved += 1;
+                    freed_bytes += size;
+                }
+                Err(error) => failed.push(TrashFailure {
+                    path: path.to_string_lossy().into_owned(),
+                    error: error.to_string(),
+                }),
+            },
         }
     }
 
@@ -845,11 +876,33 @@ fn trash_blocking(paths: Vec<String>) -> Result<CleanupResult, String> {
     })
 }
 
+#[tauri::command]
+fn get_diagnostics() -> Diagnostics {
+    Diagnostics {
+        app_name: "Sweep".to_string(),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        os: std::env::consts::OS.to_string(),
+        arch: std::env::consts::ARCH.to_string(),
+    }
+}
+
+#[tauri::command]
+fn notify_review(app: tauri::AppHandle, title: String, body: String) -> Result<(), String> {
+    app.notification()
+        .builder()
+        .title(title)
+        .body(body)
+        .show()
+        .map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             default_folders,
             get_app_state,
@@ -861,8 +914,191 @@ pub fn run() {
             scan_folders,
             cancel_scan,
             storage_alert,
+            get_diagnostics,
+            notify_review,
             move_to_trash
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+
+    static TEST_COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+    struct TempFolder(PathBuf);
+
+    impl TempFolder {
+        fn new() -> Self {
+            let index = TEST_COUNTER.fetch_add(1, Ordering::SeqCst);
+            let path = std::env::temp_dir().join(format!(
+                "sweep-test-{}-{}-{}",
+                std::process::id(),
+                index,
+                unix_seconds(SystemTime::now())
+            ));
+            fs::create_dir_all(&path).expect("create test folder");
+            Self(path)
+        }
+
+        fn write(&self, name: &str, contents: &str) -> PathBuf {
+            let path = self.0.join(name);
+            fs::write(&path, contents).expect("write test file");
+            path
+        }
+    }
+
+    impl Drop for TempFolder {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn test_file(path: &Path, size: u64) -> ScannedFile {
+        ScannedFile {
+            path: path.to_string_lossy().into_owned(),
+            name: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            location: path
+                .parent()
+                .unwrap_or(path)
+                .to_string_lossy()
+                .into_owned(),
+            size,
+            modified_at: 0,
+            file_type: "TXT".to_string(),
+            categories: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn categorize_uses_configured_rules() {
+        let path = Path::new("C:/Users/test/Downloads/Screenshot 2026.png");
+        let now = 1_700_000_000i64;
+        let modified = now - 10 * 86_400;
+        let settings = Settings {
+            large_file_mb: 1,
+            old_file_days: 1,
+            ..Settings::default()
+        };
+
+        let categories = categorize(path, 2 * 1024 * 1024, modified, true, now, &settings);
+        assert!(categories.iter().any(|category| category == CATEGORY_LARGE));
+        assert!(categories.iter().any(|category| category == CATEGORY_OLD));
+        assert!(categories.iter().any(|category| category == CATEGORY_SCREENSHOT));
+
+        let strict = Settings {
+            large_file_mb: 100,
+            ..settings
+        };
+        let categories = categorize(path, 2 * 1024 * 1024, modified, true, now, &strict);
+        assert!(!categories.iter().any(|category| category == CATEGORY_LARGE));
+        assert!(categories.iter().any(|category| category == CATEGORY_OLD));
+    }
+
+    #[test]
+    fn exclusions_and_protected_files_are_skipped() {
+        let settings = Settings {
+            excluded_folders: vec!["C:/Users/test/Private".to_string()],
+            excluded_extensions: vec![".tmp".to_string()],
+            protected_paths: vec!["C:/Users/test/Downloads/keep.pdf".to_string()],
+            ..Settings::default()
+        };
+
+        assert!(is_excluded(
+            Path::new("C:/Users/test/Private/nested/file.txt"),
+            &settings
+        ));
+        assert!(is_excluded(
+            Path::new("C:/Users/test/Downloads/cache.tmp"),
+            &settings
+        ));
+        assert!(is_excluded(
+            Path::new("C:/Users/test/Downloads/keep.pdf"),
+            &settings
+        ));
+        assert!(!is_excluded(
+            Path::new("C:/Users/test/Downloads/movie.mp4"),
+            &settings
+        ));
+    }
+
+    #[test]
+    fn duplicates_are_grouped_by_content_and_cancel_stops_grouping() {
+        let folder = TempFolder::new();
+        let first = folder.write("a.txt", "identical bytes");
+        let second = folder.write("b.txt", "identical bytes");
+        let third = folder.write("c.txt", "different text");
+        let size = fs::metadata(&first).unwrap().len();
+
+        let mut records = vec![
+            test_file(&second, size),
+            test_file(&first, size),
+            test_file(&third, size),
+        ];
+        let mut skipped = 0usize;
+
+        let groups = find_duplicates(&mut records, &mut skipped, &AtomicBool::new(false));
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].files.len(), 2);
+        assert_eq!(groups[0].recoverable_bytes, size);
+        assert_eq!(groups[0].recommended_path, first.to_string_lossy());
+        assert!(records
+            .iter()
+            .filter(|file| file.categories.iter().any(|c| c == CATEGORY_DUPLICATE))
+            .count()
+            == 2);
+
+        let cancelled = AtomicBool::new(true);
+        let groups = find_duplicates(&mut records, &mut skipped, &cancelled);
+        assert!(groups.is_empty());
+    }
+
+    #[test]
+    fn hashing_confirms_identical_content() {
+        let folder = TempFolder::new();
+        let first = folder.write("one.bin", "same content");
+        let second = folder.write("two.bin", "same content");
+        let third = folder.write("three.bin", "other content");
+
+        assert_eq!(hash_file(&first).unwrap(), hash_file(&second).unwrap());
+        assert_ne!(hash_file(&first).unwrap(), hash_file(&third).unwrap());
+    }
+
+    #[test]
+    fn cleanup_validation_skips_protected_missing_and_duplicate_paths() {
+        let folder = TempFolder::new();
+        let allowed = folder.write("allowed.txt", "payload");
+        let protected = folder.write("protected.txt", "payload");
+        let allowed_path = allowed.to_string_lossy().into_owned();
+        let protected_path = protected.to_string_lossy().into_owned();
+        let missing_path = folder.0.join("missing.txt").to_string_lossy().into_owned();
+        let settings = Settings {
+            protected_paths: vec![protected_path.clone()],
+            ..Settings::default()
+        };
+        let mut seen = HashSet::new();
+
+        assert_eq!(
+            check_cleanup_path(&allowed_path, &mut seen, &settings),
+            Some(CleanupCheck::Ready {
+                path: allowed.clone(),
+                size: 7,
+            })
+        );
+        assert!(matches!(
+            check_cleanup_path(&protected_path, &mut seen, &settings),
+            Some(CleanupCheck::Skip { .. })
+        ));
+        assert!(matches!(
+            check_cleanup_path(&missing_path, &mut seen, &settings),
+            Some(CleanupCheck::Skip { .. })
+        ));
+        assert!(check_cleanup_path(&allowed_path, &mut seen, &settings).is_none());
+    }
 }

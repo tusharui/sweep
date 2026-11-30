@@ -89,6 +89,7 @@ export interface Settings {
   oldFileDays: number;
   reminderFrequency: ReminderFrequency;
   storageAlertMb: number;
+  desktopNotifications: boolean;
   excludedFolders: string[];
   excludedExtensions: string[];
   protectedPaths: string[];
@@ -121,6 +122,13 @@ export interface StorageAlert {
   folder: string;
   bytes: number;
   thresholdBytes: number;
+}
+
+export interface Diagnostics {
+  appName: string;
+  appVersion: string;
+  os: string;
+  arch: string;
 }
 
 export type SortKey = "size" | "modified" | "name";

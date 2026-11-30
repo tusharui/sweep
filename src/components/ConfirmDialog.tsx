@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { formatBytes } from "../lib/format";
+import { useDialogFocus } from "../lib/useDialogFocus";
 import type { ScannedFile } from "../types";
 import { AlertIcon, ShieldIcon, SpinnerIcon, TrashIcon } from "./icons";
 
@@ -11,6 +12,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmDialogProps) {
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const totalBytes = files.reduce((total, file) => total + file.size, 0);
 
   useEffect(() => {
@@ -30,6 +32,8 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"

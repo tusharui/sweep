@@ -20,7 +20,11 @@ export function ReminderBanner({
   const Icon = kind === "scan" ? RefreshIcon : AlertIcon;
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-black bg-white px-4 py-3">
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-black bg-white px-4 py-3"
+    >
       <Icon className="h-5 w-5 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-body text-black">{title}</p>
