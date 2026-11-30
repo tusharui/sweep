@@ -1,5 +1,15 @@
-export type Category = "large" | "old" | "installer";
+export type Category =
+  | "large"
+  | "old"
+  | "installer"
+  | "duplicate"
+  | "video"
+  | "screenshot"
+  | "archive";
+
 export type CategoryFilter = "all" | Category;
+
+export type ViewKey = "clean" | "duplicates" | "history" | "settings";
 
 export interface ScannedFile {
   path: string;
@@ -11,8 +21,18 @@ export interface ScannedFile {
   categories: Category[];
 }
 
+export interface DuplicateGroup {
+  hash: string;
+  size: number;
+  recoverableBytes: number;
+  recommendedPath: string;
+  files: ScannedFile[];
+}
+
 export interface ScanResult {
   files: ScannedFile[];
+  duplicateGroups: DuplicateGroup[];
+  duplicateBytes: number;
   scannedFiles: number;
   scannedBytes: number;
   skipped: number;
@@ -35,17 +55,57 @@ export interface CleanupResult {
   freedBytes: number;
 }
 
+export interface Settings {
+  largeFileMb: number;
+  oldFileDays: number;
+  excludedFolders: string[];
+  excludedExtensions: string[];
+  protectedPaths: string[];
+}
+
+export interface HistoryEntry {
+  id: string;
+  timestamp: number;
+  kind: "scan" | "cleanup";
+  files: number;
+  failed: number;
+  freedBytes: number;
+}
+
+export interface AppState {
+  settings: Settings;
+  history: HistoryEntry[];
+}
+
 export type SortKey = "size" | "modified" | "name";
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   large: "Large file",
   old: "Old download",
-  installer: "Installer / archive",
+  installer: "Installer",
+  duplicate: "Duplicate",
+  video: "Large video",
+  screenshot: "Old screenshot",
+  archive: "Unused archive",
 };
 
 export const FILTER_LABELS: Record<CategoryFilter, string> = {
-  all: "All candidates",
+  all: "All",
   large: "Large files",
   old: "Old downloads",
-  installer: "Installers & archives",
+  installer: "Installers",
+  duplicate: "Duplicates",
+  video: "Large videos",
+  screenshot: "Old screenshots",
+  archive: "Unused archives",
+};
+
+export const CATEGORY_EXPLANATIONS: Record<Category, string> = {
+  large: "At or above the size threshold.",
+  old: "In Downloads and older than the age rule.",
+  installer: "Leftover installer files.",
+  duplicate: "Another file has the exact same content.",
+  video: "A large video at or above the size threshold.",
+  screenshot: "A screenshot older than the age rule.",
+  archive: "An archive older than the age rule.",
 };

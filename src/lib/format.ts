@@ -31,6 +31,18 @@ export function formatAge(unixSeconds: number): string {
   return `${Math.floor(days / 365)} years ago`;
 }
 
+export function formatDateTime(unixSeconds: number): string {
+  if (!unixSeconds) return "Unknown";
+
+  return new Date(unixSeconds * 1000).toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 export function formatCount(value: number): string {
   return new Intl.NumberFormat().format(value);
 }

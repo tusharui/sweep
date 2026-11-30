@@ -1,5 +1,11 @@
 import { formatAge, formatBytes, formatDate } from "../lib/format";
-import { CATEGORY_LABELS, type Category, type ScannedFile, type SortKey } from "../types";
+import {
+  CATEGORY_EXPLANATIONS,
+  CATEGORY_LABELS,
+  type Category,
+  type ScannedFile,
+  type SortKey,
+} from "../types";
 import { ChevronIcon } from "./icons";
 
 interface FileTableProps {
@@ -14,8 +20,11 @@ interface FileTableProps {
 const categoryStyles: Record<Category, string> = {
   large: "border-2 border-black",
   old: "border-2 border-dashed border-black",
-  installer:
-    "border-2 border-black bg-black text-white",
+  installer: "border-2 border-black bg-black text-white",
+  duplicate: "border-2 border-black underline underline-offset-2",
+  video: "border-2 border-black uppercase",
+  screenshot: "border-2 border-dashed border-black uppercase",
+  archive: "border-2 border-black bg-black text-white underline underline-offset-2",
 };
 
 function SortButton({
@@ -140,6 +149,7 @@ export function FileTable({
                     {file.categories.map((category) => (
                       <span
                         key={category}
+                        title={CATEGORY_EXPLANATIONS[category]}
                         className={`rounded-full px-2 py-0.5 text-caption font-normal ${categoryStyles[category]}`}
                       >
                         {CATEGORY_LABELS[category]}

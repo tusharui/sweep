@@ -1,5 +1,5 @@
 import { formatCount } from "../lib/format";
-import type { CategoryFilter } from "../types";
+import { FILTER_LABELS, type CategoryFilter } from "../types";
 
 interface CategoryTabsProps {
   active: CategoryFilter;
@@ -7,17 +7,21 @@ interface CategoryTabsProps {
   onSelect: (filter: CategoryFilter) => void;
 }
 
-const filters: Array<{ key: CategoryFilter; label: string; fullLabel: string }> = [
-  { key: "all", label: "All", fullLabel: "All candidates" },
-  { key: "large", label: "Large", fullLabel: "Large files" },
-  { key: "old", label: "Old", fullLabel: "Old downloads" },
-  { key: "installer", label: "Installers", fullLabel: "Installers and archives" },
+const filters: Array<{ key: CategoryFilter; short: string }> = [
+  { key: "all", short: "All" },
+  { key: "large", short: "Large" },
+  { key: "old", short: "Old" },
+  { key: "installer", short: "Installers" },
+  { key: "duplicate", short: "Duplicates" },
+  { key: "video", short: "Videos" },
+  { key: "screenshot", short: "Screens" },
+  { key: "archive", short: "Archives" },
 ];
 
 export function CategoryTabs({ active, counts, onSelect }: CategoryTabsProps) {
   return (
     <div
-      className="inline-flex overflow-hidden rounded-xl border-2 border-black bg-white"
+      className="inline-flex max-w-full overflow-x-auto rounded-xl border-2 border-black bg-white"
       role="tablist"
       aria-label="Cleanup categories"
     >
@@ -30,18 +34,14 @@ export function CategoryTabs({ active, counts, onSelect }: CategoryTabsProps) {
             type="button"
             role="tab"
             aria-selected={isActive}
-            aria-label={filter.fullLabel}
-            title={filter.fullLabel}
+            aria-label={FILTER_LABELS[filter.key]}
+            title={FILTER_LABELS[filter.key]}
             onClick={() => onSelect(filter.key)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-small font-normal transition-colors ${
+            className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-small ${
               index > 0 ? "border-l-2 border-black" : ""
-            } ${
-              isActive
-                ? "bg-black text-white"
-                : "bg-white text-black hover:bg-black hover:text-white"
-            }`}
+            } ${isActive ? "bg-black text-white" : "bg-white text-black hover:bg-black hover:text-white"}`}
           >
-            {filter.label}
+            {filter.short}
             <span className="tabular-nums">{formatCount(counts[filter.key])}</span>
           </button>
         );

@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import { CategoryTabs } from "./components/CategoryTabs";
 import { ConfirmDialog } from "./components/ConfirmDialog";
+import { DuplicateGroups } from "./components/DuplicateGroups";
 import { FolderSelection } from "./components/FolderSelection";
+import { HistoryView } from "./components/HistoryView";
 import {
   AlertIcon,
   CheckIcon,
   CloseIcon,
+  CopyIcon,
   SearchIcon,
   ShieldIcon,
   SpinnerIcon,
@@ -16,18 +19,33 @@ import {
 } from "./components/icons";
 import { ScanPanel } from "./components/ScanPanel";
 import { FileTable } from "./components/FileTable";
+import { SettingsView } from "./components/SettingsView";
 import { SummaryCard } from "./components/SummaryCard";
+import { ViewTabs } from "./components/ViewTabs";
 import { formatBytes, formatCount } from "./lib/format";
 import type {
+  AppState,
   CategoryFilter,
   CleanupResult,
+  DuplicateGroup,
   ScanProgress,
   ScanResult,
   ScannedFile,
+  Settings,
   SortKey,
+  ViewKey,
 } from "./types";
 
 type ScanState = "idle" | "scanning" | "ready" | "error";
+type CleanupSource = "clean" | "duplicates";
+
+const defaultSettings: Settings = {
+  largeFileMb: 100,
+  oldFileDays: 30,
+  excludedFolders: [],
+  excludedExtensions: [],
+  protectedPaths: [],
+};
 
 const emptyProgress: ScanProgress = {
   scannedFiles: 0,
@@ -45,19 +63,62 @@ function toMessage(error: unknown): string {
   }
 }
 
+function defaultDuplicateSelection(groups: DuplicateGroup[]): Set<string> {
+  const selection = new Set<string>();
+
+  groups.forEach((group) => {
+    group.files.forEach((file) => {
+      if (file.path !== group.recommendedPath) selection.add(file.path);
+    });
+  });
+
+  return selection;
+}
+
+function Placeholder({
+  icon,
+  title,
+  description,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
+      <div className="rounded-2xl border-2 border-black p-4 text-black">{icon}</div>
+      <p className="text-title text-black">{title}</p>
+      <p className="max-w-sm text-body text-black">{description}</p>
+      {action}
+    </div>
+  );
+}
+
 function App() {
+  const [view, setView] = useState<ViewKey>("clean");
   const [folders, setFolders] = useState<string[]>([]);
+  const [appState, setAppState] = useState<AppState | null>(null);
   const [scanState, setScanState] = useState<ScanState>("idle");
   const [progress, setProgress] = useState<ScanProgress>(emptyProgress);
   const [files, setFiles] = useState<ScannedFile[]>([]);
+  const [duplicateGroups, setDuplicateGroups] = useState<DuplicateGroup[]>([]);
   const [summary, setSummary] = useState<ScanResult | null>(null);
   const [activeCategory, setActiveCategory] = useState<CategoryFilter>("all");
   const [sortBy, setSortBy] = useState<SortKey>("size");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [duplicateSelected, setDuplicateSelected] = useState<Set<string>>(new Set());
+  const [keptByGroup, setKeptByGroup] = useState<Record<string, string>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [cleanupSource, setCleanupSource] = useState<CleanupSource>("clean");
   const [cleaning, setCleaning] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
   const [cleanupResult, setCleanupResult] = useState<CleanupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const settings = appState?.settings ?? defaultSettings;
+  const history = appState?.history ?? [];
 
   useEffect(() => {
     invoke<string[]>("default_folders")
@@ -66,6 +127,10 @@ function App() {
         setFolders([]);
         setError(toMessage(reason));
       });
+
+    invoke<AppState>("get_app_state")
+      .then(setAppState)
+      .catch((reason: unknown) => setError(toMessage(reason)));
   }, []);
 
   useEffect(() => {
@@ -82,12 +147,16 @@ function App() {
     return () => unlisten?.();
   }, []);
 
-  const counts = useMemo(
+  const counts = useMemo<Record<CategoryFilter, number>>(
     () => ({
       all: files.length,
       large: files.filter((file) => file.categories.includes("large")).length,
       old: files.filter((file) => file.categories.includes("old")).length,
       installer: files.filter((file) => file.categories.includes("installer")).length,
+      duplicate: files.filter((file) => file.categories.includes("duplicate")).length,
+      video: files.filter((file) => file.categories.includes("video")).length,
+      screenshot: files.filter((file) => file.categories.includes("screenshot")).length,
+      archive: files.filter((file) => file.categories.includes("archive")).length,
     }),
     [files],
   );
@@ -95,6 +164,12 @@ function App() {
   const candidateBytes = useMemo(
     () => files.reduce((total, file) => total + file.size, 0),
     [files],
+  );
+
+  const duplicateBytes = summary?.duplicateBytes ?? 0;
+  const totalFreed = useMemo(
+    () => history.reduce((total, entry) => total + entry.freedBytes, 0),
+    [history],
   );
 
   const selectedFiles = useMemo(
@@ -106,6 +181,13 @@ function App() {
     () => selectedFiles.reduce((total, file) => total + file.size, 0),
     [selectedFiles],
   );
+
+  const duplicateFiles = useMemo(
+    () => duplicateGroups.flatMap((group) => group.files).filter((file) => duplicateSelected.has(file.path)),
+    [duplicateGroups, duplicateSelected],
+  );
+
+  const cleanupFiles = cleanupSource === "duplicates" ? duplicateFiles : selectedFiles;
 
   const visibleFiles = useMemo(() => {
     const filtered = files.filter(
@@ -121,12 +203,20 @@ function App() {
 
   function clearResults() {
     setFiles([]);
+    setDuplicateGroups([]);
     setSummary(null);
     setSelected(new Set());
+    setDuplicateSelected(new Set());
+    setKeptByGroup({});
     setActiveCategory("all");
     setScanState("idle");
     setCleanupResult(null);
     setProgress(emptyProgress);
+  }
+
+  async function refreshState() {
+    const state = await invoke<AppState>("get_app_state");
+    setAppState(state);
   }
 
   async function loadDefaults() {
@@ -173,8 +263,11 @@ function App() {
     setScanState("scanning");
     setError(null);
     setFiles([]);
+    setDuplicateGroups([]);
     setSummary(null);
     setSelected(new Set());
+    setDuplicateSelected(new Set());
+    setKeptByGroup({});
     setActiveCategory("all");
     setProgress(emptyProgress);
     if (!preserveCleanupResult) setCleanupResult(null);
@@ -182,7 +275,14 @@ function App() {
     try {
       const result = await invoke<ScanResult>("scan_folders", { folders });
       setFiles(result.files);
+      setDuplicateGroups(result.duplicateGroups);
       setSummary(result);
+      setDuplicateSelected(defaultDuplicateSelection(result.duplicateGroups));
+      setKeptByGroup(
+        Object.fromEntries(
+          result.duplicateGroups.map((group) => [group.hash, group.recommendedPath]),
+        ),
+      );
       setScanState("ready");
     } catch (reason) {
       setError(toMessage(reason));
@@ -210,26 +310,84 @@ function App() {
     });
   }
 
+  function toggleDuplicate(path: string) {
+    setDuplicateSelected((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
+
+  function keepDuplicate(group: DuplicateGroup, path: string) {
+    setKeptByGroup((current) => ({ ...current, [group.hash]: path }));
+    setDuplicateSelected((current) => {
+      const next = new Set(current);
+      group.files.forEach((file) => {
+        if (file.path === path) next.delete(file.path);
+        else next.add(file.path);
+      });
+      return next;
+    });
+  }
+
+  function requestCleanup(source: CleanupSource) {
+    const hasFiles =
+      source === "duplicates" ? duplicateFiles.length > 0 : selectedFiles.length > 0;
+    if (!hasFiles) return;
+
+    setCleanupSource(source);
+    setConfirmOpen(true);
+  }
+
   async function cleanupSelected() {
-    if (selectedFiles.length === 0) return;
+    const paths = cleanupFiles.map((file) => file.path);
+    if (paths.length === 0) return;
 
     setCleaning(true);
     setError(null);
 
     try {
-      const result = await invoke<CleanupResult>("move_to_trash", {
-        paths: selectedFiles.map((file) => file.path),
-      });
-
+      const result = await invoke<CleanupResult>("move_to_trash", { paths });
       setCleanupResult(result);
       setConfirmOpen(false);
-      setSelected(new Set());
+
+      if (cleanupSource === "duplicates") setDuplicateSelected(new Set());
+      else setSelected(new Set());
+
       await runScan(true);
+      await refreshState();
     } catch (reason) {
       setError(toMessage(reason));
       setConfirmOpen(false);
     } finally {
       setCleaning(false);
+    }
+  }
+
+  async function saveSettings(next: Settings) {
+    setSavingSettings(true);
+    setError(null);
+
+    try {
+      const state = await invoke<AppState>("update_settings", { settings: next });
+      setAppState(state);
+
+      if (folders.length > 0) await runScan();
+      else clearResults();
+    } catch (reason) {
+      setError(toMessage(reason));
+    } finally {
+      setSavingSettings(false);
+    }
+  }
+
+  async function clearHistory() {
+    try {
+      const state = await invoke<AppState>("clear_history");
+      setAppState(state);
+    } catch (reason) {
+      setError(toMessage(reason));
     }
   }
 
@@ -281,9 +439,7 @@ function App() {
         {cleanupResult && (cleanupResult.moved > 0 || cleanupResult.failed.length > 0) && (
           <div
             className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-body font-normal text-black ${
-              cleanupResult.failed.length > 0
-                ? "border-dashed border-black"
-                : "border-black"
+              cleanupResult.failed.length > 0 ? "border-dashed border-black" : "border-black"
             }`}
           >
             {cleanupResult.failed.length > 0 ? (
@@ -305,7 +461,8 @@ function App() {
                   <ul className="mt-2 space-y-1 break-all">
                     {cleanupResult.failed.map((failure) => (
                       <li key={failure.path}>
-                        <span className="underline underline-offset-2">{failure.path}</span> — {failure.error}
+                        <span className="underline underline-offset-2">{failure.path}</span> —{" "}
+                        {failure.error}
                       </li>
                     ))}
                   </ul>
@@ -328,11 +485,12 @@ function App() {
             <FolderSelection
               folders={folders}
               disabled={scanState === "scanning" || cleaning}
-              onAdd={addFolder}
+              onAdd={() => void addFolder()}
               onRemove={removeFolder}
-              onReset={loadDefaults}
+              onReset={() => void loadDefaults()}
             />
             <ScanPanel
+              settings={settings}
               scanning={scanState === "scanning"}
               canScan={folders.length > 0 && !cleaning}
               progress={progress}
@@ -341,6 +499,8 @@ function App() {
           </aside>
 
           <main className="flex min-w-0 flex-col gap-5">
+            <ViewTabs active={view} onChange={setView} />
+
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <SummaryCard
                 label="Space scanned"
@@ -354,139 +514,214 @@ function App() {
                 tone="accent"
               />
               <SummaryCard
-                label="Selected to reclaim"
-                value={formatBytes(selectedBytes)}
-                hint={`${formatCount(selectedFiles.length)} selected`}
+                label="Duplicate space"
+                value={formatBytes(duplicateBytes)}
+                hint={`${formatCount(duplicateGroups.length)} groups found`}
                 tone="accent"
               />
               <SummaryCard
                 label="Space freed"
-                value={formatBytes(cleanupResult?.freedBytes ?? 0)}
-                hint={
-                  cleanupResult
-                    ? `${formatCount(cleanupResult.moved)} moved to Recycle Bin`
-                    : "Cleanup not run yet"
-                }
+                value={formatBytes(totalFreed)}
+                hint={`${formatCount(history.length)} cleanups recorded`}
                 tone="success"
               />
             </div>
 
-            <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-black bg-white">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-black px-5 py-4">
-                <div>
-                  <h2 className="text-title font-normal text-black">
-                    Cleanup candidates
-                  </h2>
-                  <p className="mt-0.5 text-small font-normal text-black">
-                    Review each file before choosing what to remove.
-                  </p>
+            {view === "clean" && (
+              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-black bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-black px-5 py-4">
+                  <div>
+                    <h2 className="text-title font-normal text-black">Cleanup candidates</h2>
+                    <p className="mt-0.5 text-small text-black">
+                      Review each file before choosing what to remove.
+                    </p>
+                  </div>
+                  <CategoryTabs
+                    active={activeCategory}
+                    counts={counts}
+                    onSelect={setActiveCategory}
+                  />
                 </div>
-                <CategoryTabs
-                  active={activeCategory}
-                  counts={counts}
-                  onSelect={setActiveCategory}
-                />
-              </div>
 
-              <div className="flex-1">
-                {scanState === "idle" && (
-                  <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
-                    <div className="rounded-2xl border-2 border-black p-4 text-black">
-                      <SearchIcon className="h-7 w-7" />
+                <div className="flex-1">
+                  {scanState === "idle" && (
+                    <Placeholder
+                      icon={<SearchIcon className="h-7 w-7" />}
+                      title="Ready to scan"
+                      description="Choose your folders and click Scan folders to find files worth cleaning up."
+                    />
+                  )}
+
+                  {scanState === "scanning" && (
+                    <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center">
+                      <SpinnerIcon className="h-8 w-8 text-black" />
+                      <p className="text-title text-black">Scanning your folders...</p>
+                      <p className="text-body text-black">
+                        {formatCount(progress.scannedFiles)} files checked ·{" "}
+                        {formatCount(progress.candidates)} candidates found
+                      </p>
                     </div>
-                    <p className="font-normal text-black">Ready to scan</p>
-                    <p className="max-w-sm text-body font-normal text-black">
-                      Choose your folders and click{" "}
-                      <span className="underline underline-offset-2">Scan folders</span> to find files
-                      worth cleaning up.
-                    </p>
-                  </div>
-                )}
+                  )}
 
-                {scanState === "scanning" && (
-                  <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center">
-                    <SpinnerIcon className="h-8 w-8 text-black" />
-                    <p className="font-normal text-black">Scanning your folders...</p>
-                    <p className="text-body font-normal text-black">
-                      {formatCount(progress.scannedFiles)} files checked ·{" "}
-                      {formatCount(progress.candidates)} candidates found
-                    </p>
-                  </div>
-                )}
+                  {scanState === "error" && (
+                    <Placeholder
+                      icon={<AlertIcon className="h-7 w-7" />}
+                      title="Scan didn't complete"
+                      description="Check the message above and try again."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => void runScan()}
+                          className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black"
+                        >
+                          Try again
+                        </button>
+                      }
+                    />
+                  )}
 
-                {scanState === "error" && (
-                  <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
-                    <div className="rounded-2xl border-2 border-black p-4 text-black">
-                      <AlertIcon className="h-7 w-7" />
-                    </div>
-                    <p className="font-normal text-black">Scan didn't complete</p>
+                  {scanState === "ready" && visibleFiles.length === 0 && (
+                    <Placeholder
+                      icon={<CheckIcon className="h-7 w-7" />}
+                      title={files.length === 0 ? "No cleanup candidates found" : "Nothing in this category"}
+                      description={
+                        files.length === 0
+                          ? "No large, old, duplicate, video, screenshot, or archive files were found in the selected folders."
+                          : "Try another category tab to see the rest of the results."
+                      }
+                    />
+                  )}
+
+                  {scanState === "ready" && visibleFiles.length > 0 && (
+                    <FileTable
+                      files={visibleFiles}
+                      selected={selected}
+                      sortBy={sortBy}
+                      onSortChange={setSortBy}
+                      onToggle={toggleFile}
+                      onToggleAll={toggleAllVisible}
+                    />
+                  )}
+                </div>
+
+                {scanState === "ready" && files.length > 0 && (
+                  <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white px-5 py-3">
+                    <p className="text-body text-black">
+                      <span className="underline underline-offset-2">
+                        {formatCount(selectedFiles.length)} selected
+                      </span>{" "}
+                      · {formatBytes(selectedBytes)} can be reclaimed
+                    </p>
                     <button
                       type="button"
-                      onClick={() => void runScan()}
-                      className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black"
+                      onClick={() => requestCleanup("clean")}
+                      disabled={selectedFiles.length === 0 || cleaning}
+                      className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
                     >
-                      Try again
+                      <TrashIcon className="h-4 w-4" />
+                      Move selected to Recycle Bin
                     </button>
                   </div>
                 )}
+              </section>
+            )}
 
-                {scanState === "ready" && visibleFiles.length === 0 && (
-                  <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
-                    <div className="rounded-2xl border-2 border-black p-4 text-black">
-                      <CheckIcon className="h-7 w-7" />
-                    </div>
-                    <p className="font-normal text-black">
-                      {files.length === 0
-                        ? "No cleanup candidates found"
-                        : "Nothing in this category"}
-                    </p>
-                    <p className="max-w-sm text-body font-normal text-black">
-                      {files.length === 0
-                        ? "No large, old, or installer files were found in the selected folders."
-                        : "Try another category tab to see the rest of the results."}
+            {view === "duplicates" && (
+              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-black bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-black px-5 py-4">
+                  <div>
+                    <h2 className="text-title font-normal text-black">Duplicate files</h2>
+                    <p className="mt-0.5 text-small text-black">
+                      Identical content, grouped for careful review.
                     </p>
                   </div>
-                )}
-
-                {scanState === "ready" && visibleFiles.length > 0 && (
-                  <FileTable
-                    files={visibleFiles}
-                    selected={selected}
-                    sortBy={sortBy}
-                    onSortChange={setSortBy}
-                    onToggle={toggleFile}
-                    onToggleAll={toggleAllVisible}
-                  />
-                )}
-              </div>
-
-              {scanState === "ready" && files.length > 0 && (
-                <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white px-5 py-3">
-                  <p className="text-body font-normal text-black">
-                    <span className="font-normal underline underline-offset-2">
-                      {formatCount(selectedFiles.length)} selected
-                    </span>{" "}
-                    · {formatBytes(selectedBytes)} can be reclaimed
+                  <p className="text-small tabular-nums text-black">
+                    {formatCount(duplicateGroups.length)} groups · {formatBytes(duplicateBytes)}{" "}
+                    recoverable
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmOpen(true)}
-                    disabled={selectedFiles.length === 0 || cleaning}
-                    className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                    Move selected to Recycle Bin
-                  </button>
                 </div>
-              )}
-            </section>
+
+                <div className="flex-1">
+                  {scanState === "idle" && (
+                    <Placeholder
+                      icon={<CopyIcon className="h-7 w-7" />}
+                      title="Ready to find duplicates"
+                      description="Run a scan to group files with identical content and keep one copy by default."
+                    />
+                  )}
+
+                  {scanState === "scanning" && (
+                    <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center">
+                      <SpinnerIcon className="h-8 w-8 text-black" />
+                      <p className="text-title text-black">Comparing file contents...</p>
+                      <p className="text-body text-black">
+                        {formatCount(progress.scannedFiles)} files checked
+                      </p>
+                    </div>
+                  )}
+
+                  {scanState === "error" && (
+                    <Placeholder
+                      icon={<AlertIcon className="h-7 w-7" />}
+                      title="Scan didn't complete"
+                      description="Check the message above and try again."
+                      action={
+                        <button
+                          type="button"
+                          onClick={() => void runScan()}
+                          className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black"
+                        >
+                          Try again
+                        </button>
+                      }
+                    />
+                  )}
+
+                  {scanState === "ready" && duplicateGroups.length === 0 && (
+                    <Placeholder
+                      icon={<CheckIcon className="h-7 w-7" />}
+                      title="No duplicates found"
+                      description="No files with identical content were found in the selected folders."
+                    />
+                  )}
+
+                  {scanState === "ready" && duplicateGroups.length > 0 && (
+                    <DuplicateGroups
+                      groups={duplicateGroups}
+                      keptPaths={keptByGroup}
+                      selected={duplicateSelected}
+                      cleaning={cleaning}
+                      onToggle={toggleDuplicate}
+                      onKeep={keepDuplicate}
+                      onCleanup={() => requestCleanup("duplicates")}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
+
+            {view === "history" && (
+              <section className="overflow-hidden rounded-2xl border-2 border-black bg-white">
+                <HistoryView history={history} onClear={() => void clearHistory()} />
+              </section>
+            )}
+
+            {view === "settings" && (
+              <section className="overflow-hidden rounded-2xl border-2 border-black bg-white">
+                <SettingsView
+                  settings={settings}
+                  saving={savingSettings}
+                  onSave={(next) => void saveSettings(next)}
+                />
+              </section>
+            )}
           </main>
         </div>
       </div>
 
       {confirmOpen && (
         <ConfirmDialog
-          files={selectedFiles}
+          files={cleanupFiles}
           cleaning={cleaning}
           onCancel={() => setConfirmOpen(false)}
           onConfirm={() => void cleanupSelected()}

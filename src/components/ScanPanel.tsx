@@ -1,20 +1,27 @@
 import { formatCount } from "../lib/format";
-import type { ScanProgress } from "../types";
+import type { ScanProgress, Settings } from "../types";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
 interface ScanPanelProps {
+  settings: Settings;
   scanning: boolean;
   canScan: boolean;
   progress: ScanProgress;
   onScan: () => void;
 }
 
-export function ScanPanel({ scanning, canScan, progress, onScan }: ScanPanelProps) {
+export function ScanPanel({
+  settings,
+  scanning,
+  canScan,
+  progress,
+  onScan,
+}: ScanPanelProps) {
   return (
     <section className="rounded-2xl border-2 border-black bg-white p-5">
       <h2 className="text-title font-normal text-black">Scan</h2>
       <p className="mt-1 text-small text-black">
-        Looks for large files, old downloads, and leftover installers.
+        Looks for large files, old screenshots, duplicates, and leftover archives.
       </p>
 
       <button
@@ -47,9 +54,10 @@ export function ScanPanel({ scanning, canScan, progress, onScan }: ScanPanelProp
       )}
 
       <div className="mt-5 space-y-1.5 border-t-2 border-black pt-4 text-caption font-normal text-black">
-        <p>• Large files: 100 MB or more</p>
-        <p>• Old downloads: not modified in 30+ days</p>
-        <p>• Installers, archives, and disk images</p>
+        <p>• Large files: {settings.largeFileMb} MB or more</p>
+        <p>• Old files: not modified in {settings.oldFileDays}+ days</p>
+        <p>• Exact-content duplicates, grouped together</p>
+        <p>• Installers, videos, screenshots, and archives</p>
       </div>
     </section>
   );
