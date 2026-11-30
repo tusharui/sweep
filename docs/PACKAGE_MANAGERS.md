@@ -7,7 +7,7 @@ Sweep is distributed through GitHub Releases first. The following metadata is ke
 | Field | Value |
 | --- | --- |
 | Product name | Sweep |
-| App identifier | `com.sweep.app` |
+| App identifier | `com.sweep.desktop` |
 | Publisher | Sweep |
 | Homepage | `https://github.com/tusharui/sweep` |
 | Releases | `https://github.com/tusharui/sweep/releases` |

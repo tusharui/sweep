@@ -22,7 +22,7 @@ All notable changes to Sweep are documented here. The format follows [Keep a Cha
 
 ### Changed
 
-- Product name and bundle identifier finalized as `Sweep` and `com.sweep.app`.
+- Product name and bundle identifier finalized as `Sweep` and `com.sweep.desktop`.
 - App version set to `1.0.0` across frontend, backend, and bundle metadata.
 - State is stored locally in `Sweep/state.json` under the platform application data directory.
 
