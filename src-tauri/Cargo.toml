@@ -26,6 +26,8 @@ walkdir = "2.5.1"
 rayon = "1.12.0"
 blake3 = "1.8.8"
 trash = "5.4.0"
+tauri-plugin-dialog = "2"
+dirs = "7"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
