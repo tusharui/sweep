@@ -17,7 +17,7 @@ All notable changes to Sweep are documented here. The format follows [Keep a Cha
 - Keyboard focus management for dialogs, visible focus rings, screen-reader labels, and live status announcements.
 - Help/About dialog with “How it works”, category explanations, update check/install, and issue reporting.
 - Voluntary diagnostics containing only app version, OS, and architecture.
-- GitHub Releases packaging for Windows, macOS, and Linux with signed updater artifacts and checksums.
+- Windows x64 releases through GitHub Releases with signed updater artifacts, MSI and NSIS installers, and SHA256 checksums.
 - Automated frontend and Rust tests plus a manual QA checklist.
 
 ### Changed

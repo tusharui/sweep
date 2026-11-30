@@ -5,10 +5,8 @@ Run this checklist before publishing a release. Automated tests cover core logic
 ## Environments
 
 - [ ] Windows 11: install, run, uninstall, reinstall.
-- [ ] macOS (Apple Silicon if available): install, run, uninstall, reinstall.
-- [ ] macOS (Intel if available): install, run, uninstall, reinstall.
-- [ ] Linux (Ubuntu 24.04 or newer): install, run, uninstall, reinstall.
-- [ ] Verify app name is `Sweep` in the window title, installer, and OS app list.
+- [ ] Verify app name is `Sweep` in the window title, installer, and Windows app list.
+- [ ] Verify `SHA256SUMS-windows-x64.txt` matches the downloaded installer.
 
 ## Scans and performance
 
@@ -39,7 +37,7 @@ Run this checklist before publishing a release. Automated tests cover core logic
 - [ ] One copy is unselected by default in every duplicate group.
 - [ ] Choosing a different copy to keep updates the selection correctly.
 - [ ] Confirmation dialog lists the selected files and states Recycle Bin only.
-- [ ] Confirm cleanup: selected files appear in the Recycle Bin/Trash and can be restored.
+- [ ] Confirm cleanup: selected files appear in the Recycle Bin and can be restored.
 - [ ] Confirm the app reports failures clearly for locked or missing files.
 - [ ] Verify no code path permanently deletes a file.
 
@@ -65,10 +63,9 @@ Run this checklist before publishing a release. Automated tests cover core logic
 - [ ] Help/About → Check for updates reports “up to date” against the current release.
 - [ ] With a staged newer release, update check shows the version and notes.
 - [ ] Install updates only after explicit confirmation.
-- [ ] Windows installer upgrades an existing install without duplicate entries.
-- [ ] macOS replaces the existing app cleanly.
-- [ ] Linux AppImage/deb replacement works as expected.
-- [ ] `latest.json` and `.sig` files are present in the release.
+- [ ] Windows MSI upgrades an existing install without duplicate entries.
+- [ ] Windows NSIS installer upgrades an existing install without duplicate entries.
+- [ ] `latest.json` contains `windows-x86_64` entries with matching `.sig` assets.
 - [ ] SHA256 checksums match downloaded artifacts.
 
 ## Accessibility and UX

@@ -25,7 +25,7 @@ npm run build
 cargo check --manifest-path src-tauri/Cargo.toml
 ```
 
-7. Complete `docs/TEST_CHECKLIST.md` on at least Windows and one other platform.
+7. Complete `docs/TEST_CHECKLIST.md` on Windows.
 
 ## Tag and build
 
@@ -34,13 +34,13 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The `Release` workflow builds on Windows, macOS, and Linux, runs tests, signs update artifacts, creates a draft GitHub release, attaches installers, `.sig` files, `latest.json`, and per-platform `SHA256SUMS-*.txt` files.
+The `Release` workflow builds Windows x64, runs tests, signs updater artifacts, creates a draft GitHub release, and attaches the MSI, NSIS installer, `.sig` files, `latest.json`, and `SHA256SUMS-windows-x64.txt`.
 
 ## Publish
 
 1. Open the draft release created by the workflow.
-2. Confirm all platform artifacts are present.
-3. Confirm `latest.json` points to the correct signed installers.
+2. Confirm both `Sweep_1.0.0_x64_en-US.msi` and `Sweep_1.0.0_x64-setup.exe` are present.
+3. Confirm `latest.json` contains `windows-x86_64` entries with matching `.sig` assets.
 4. Paste the contents of `RELEASE_NOTES.md` into the release body.
 5. Run the release checklist once more against the uploaded installers.
 6. Publish the release.
@@ -53,7 +53,7 @@ https://github.com/tusharui/sweep/releases/latest/download/latest.json
 
 ## Verify the updater
 
-1. Install the previous public version.
+1. Install the previous public Windows version.
 2. Open **Help / About** → **Check for updates**.
 3. Confirm the new version and notes appear.
 4. Install only after explicit confirmation.
@@ -61,7 +61,7 @@ https://github.com/tusharui/sweep/releases/latest/download/latest.json
 
 ## Package managers
 
-Tauri bundle metadata is already set for future winget, Homebrew, and Scoop manifests: `productName`, `publisher`, `category`, `shortDescription`, `longDescription`, `homepage`, and a stable Windows `upgradeCode`. See [PACKAGE_MANAGERS.md](PACKAGE_MANAGERS.md) for manifest outlines.
+Tauri bundle metadata is already set for future winget and Scoop manifests: `productName`, `publisher`, `category`, `shortDescription`, `longDescription`, `homepage`, and a stable Windows `upgradeCode`. See [PACKAGE_MANAGERS.md](PACKAGE_MANAGERS.md) for manifest outlines.
 
 ## Rollback
 

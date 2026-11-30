@@ -10,12 +10,8 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.platform }}
-    runs-on: ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [windows-latest, macos-latest, ubuntu-latest]
+    name: Build Windows x64
+    runs-on: windows-latest
 
     steps:
       - name: Checkout
@@ -34,18 +30,7 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-
-      - name: Install Linux dependencies
-        if: matrix.platform == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            libxdo-dev \
-            libssl-dev \
-            patchelf
+          key: windows-x64
 
       - name: Install frontend dependencies
         run: npm ci
@@ -60,7 +45,7 @@ jobs:
         run: npm run build
 
       - name: Build and upload release artifacts
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -71,20 +56,20 @@ jobs:
           releaseBody: See CHANGELOG.md and RELEASE_NOTES.md in the repository.
           releaseDraft: true
           prerelease: false
+          uploadUpdaterJson: true
           updaterJsonPreferNsis: true
 
       - name: Create checksums
         shell: bash
         run: |
           set -euo pipefail
-          output="SHA256SUMS-${{ matrix.platform }}.txt"
+          output="SHA256SUMS-windows-x64.txt"
           : > "$output"
           while IFS= read -r -d '' file; do
             hash="$(sha256sum "$file" | cut -d ' ' -f 1)"
             printf '%s  %s\n' "$hash" "$(basename "$file")" >> "$output"
           done < <(find src-tauri/target/release/bundle -type f \( \
-            -name '*.exe' -o -name '*.msi' -o -name '*.AppImage' -o \
-            -name '*.dmg' -o -name '*.deb' -o -name '*.tar.gz' -o -name '*.sig' \
+            -name '*.exe' -o -name '*.msi' -o -name '*.sig' \
             \) -print0)
           cat "$output"
 
@@ -94,4 +79,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ github.ref_name }}" \
-            "SHA256SUMS-${{ matrix.platform }}.txt" --clobber
+            "SHA256SUMS-windows-x64.txt" --clobber

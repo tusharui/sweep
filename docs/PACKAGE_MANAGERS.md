@@ -1,13 +1,12 @@
 # Package manager metadata
 
-Sweep is distributed through GitHub Releases first. The following metadata is kept release-ready so manifests can be added later without changing the app.
+Sweep is distributed through GitHub Releases first. The following metadata is kept release-ready so Windows manifests can be added later without changing the app.
 
 ## Stable identifiers
 
 | Field | Value |
 | --- | --- |
 | Product name | Sweep |
-| App identifier | `com.sweep.desktop` |
 | Publisher | Sweep |
 | Homepage | `https://github.com/tusharui/sweep` |
 | Releases | `https://github.com/tusharui/sweep/releases` |
@@ -32,27 +31,7 @@ ProductCodes:
   - 5E6DC230-9635-4E78-BA2B-4B15FE2FAA52
 ```
 
-Installer URLs and SHA256 hashes come from the matching GitHub release `.msi` asset and `SHA256SUMS-windows-latest.txt`.
-
-## Homebrew Cask (future)
-
-Cask token: `sweep`
-
-```ruby
-cask "sweep" do
-  version "1.0.0"
-  sha256 "REPLACE_WITH_DMG_SHA256"
-
-  url "https://github.com/tusharui/sweep/releases/download/v#{version}/Sweep_#{version}_aarch64.dmg"
-  name "Sweep"
-  desc "Safe, review-first cleanup for folders you choose"
-  homepage "https://github.com/tusharui/sweep"
-
-  app "Sweep.app"
-end
-```
-
-Add an Intel branch or `on_arch` condition when both macOS artifacts are published.
+Installer URLs and SHA256 hashes come from the matching GitHub release `.msi` asset and `SHA256SUMS-windows-x64.txt`.
 
 ## Scoop (future)
 
@@ -72,4 +51,4 @@ Bucket manifest name: `sweep.json`
 }
 ```
 
-Only add manifests after at least one stable release has passed the manual QA checklist.
+Only add manifests after at least one stable Windows release has passed the manual QA checklist.
