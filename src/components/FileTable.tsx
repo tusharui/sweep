@@ -156,6 +156,11 @@ export function FileTable({
                       </span>
                     ))}
                   </div>
+                  <p className="mt-1.5 max-w-[280px] text-caption">
+                    {file.categories
+                      .map((category) => CATEGORY_EXPLANATIONS[category])
+                      .join(" ")}
+                  </p>
                 </td>
               </tr>
             );

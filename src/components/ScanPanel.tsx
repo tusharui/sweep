@@ -1,4 +1,4 @@
-import { formatCount } from "../lib/format";
+import { formatBytes, formatCount } from "../lib/format";
 import type { ScanProgress, Settings } from "../types";
 import { SearchIcon, SpinnerIcon } from "./icons";
 
@@ -8,6 +8,7 @@ interface ScanPanelProps {
   canScan: boolean;
   progress: ScanProgress;
   onScan: () => void;
+  onCancel: () => void;
 }
 
 export function ScanPanel({
@@ -16,6 +17,7 @@ export function ScanPanel({
   canScan,
   progress,
   onScan,
+  onCancel,
 }: ScanPanelProps) {
   return (
     <section className="rounded-2xl border-2 border-black bg-white p-5">
@@ -35,21 +37,31 @@ export function ScanPanel({
       </button>
 
       {scanning && (
-        <div role="status" className="mt-4">
-          <div className="flex items-center justify-between text-small font-normal text-black">
-            <span>Scanning in progress</span>
-            <span className="tabular-nums">
-              {formatCount(progress.scannedFiles)} files · {formatCount(progress.candidates)} found
-            </span>
+        <div role="status" className="mt-3">
+          <div className="h-3 overflow-hidden border-2 border-black">
+            <div className="scan-track h-full w-1/3 bg-black" />
           </div>
-          <div className="mt-2 h-3 border-2 border-black">
-            <div className="h-full w-1/2 bg-black" />
-          </div>
-          {progress.currentFolder && (
-            <p className="mt-2 truncate text-caption text-black" title={progress.currentFolder}>
-              {progress.currentFolder}
+
+          <div className="mt-3 space-y-1 text-caption text-black">
+            <p className="truncate" title={progress.currentFolder}>
+              Current folder: {progress.currentFolder || "Preparing"}
             </p>
-          )}
+            <p className="tabular-nums">
+              {formatCount(progress.scannedFiles)} files checked ·{" "}
+              {formatBytes(progress.scannedBytes)} scanned
+            </p>
+            <p className="tabular-nums">
+              {formatCount(progress.candidates)} candidates · {formatCount(progress.skipped)} skipped
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onCancel}
+            className="mt-3 w-full rounded-xl border-2 border-black px-3 py-2 text-small text-black hover:bg-black hover:text-white"
+          >
+            Cancel scan
+          </button>
         </div>
       )}
 

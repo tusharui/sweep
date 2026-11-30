@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { Settings } from "../types";
+import type { ReminderFrequency, Settings, SettingsSection } from "../types";
 import { CloseIcon, FolderIcon, PlusIcon, ShieldIcon } from "./icons";
 
 interface SettingsViewProps {
   settings: Settings;
   saving: boolean;
+  focusSection: SettingsSection | null;
   onSave: (settings: Settings) => void;
 }
 
@@ -31,7 +32,6 @@ function ListRow({
       <button
         type="button"
         onClick={onRemove}
-        disabled={false}
         aria-label={label}
         className="rounded-lg border-2 border-black p-1 text-black hover:bg-black hover:text-white"
       >
@@ -41,7 +41,7 @@ function ListRow({
   );
 }
 
-export function SettingsView({ settings, saving, onSave }: SettingsViewProps) {
+export function SettingsView({ settings, saving, focusSection, onSave }: SettingsViewProps) {
   const [draft, setDraft] = useState<Settings>(settings);
   const [extensionInput, setExtensionInput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,10 @@ export function SettingsView({ settings, saving, onSave }: SettingsViewProps) {
   useEffect(() => {
     setDraft(settings);
   }, [settings]);
+
+  function border(section: SettingsSection): string {
+    return focusSection === section ? "border-4 border-black" : "border-2 border-black";
+  }
 
   async function addFolderPaths() {
     try {
@@ -128,53 +132,108 @@ export function SettingsView({ settings, saving, onSave }: SettingsViewProps) {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-          <span className="text-small text-black">Large file threshold</span>
-          <span className="flex items-center gap-2">
-            <input
-              type="number"
-              min={1}
-              value={draft.largeFileMb}
+      <section className={`rounded-2xl bg-white p-4 ${border("rules")}`}>
+        <h3 className="text-title text-black">Scan rules</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
+            <span className="text-small text-black">Large file threshold</span>
+            <span className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                value={draft.largeFileMb}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    largeFileMb: Math.max(1, Number(event.target.value) || 1),
+                  }))
+                }
+                className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+              />
+              <span className="text-body text-black">MB or more</span>
+            </span>
+            <span className="text-caption text-black">
+              Files at or above this size are suggested as large files and large videos.
+            </span>
+          </label>
+
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
+            <span className="text-small text-black">Older than</span>
+            <span className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                value={draft.oldFileDays}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    oldFileDays: Math.max(1, Number(event.target.value) || 1),
+                  }))
+                }
+                className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+              />
+              <span className="text-body text-black">days</span>
+            </span>
+            <span className="text-caption text-black">
+              Applies to old downloads, screenshots, and unused archives.
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section className={`rounded-2xl bg-white p-4 ${border("reminders")}`}>
+        <h3 className="text-title text-black">Reminders and storage alerts</h3>
+        <p className="mt-1 text-small text-black">
+          Reminders open Sweep for review. Nothing is ever deleted automatically.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
+            <span className="text-small text-black">Scan reminder</span>
+            <select
+              value={draft.reminderFrequency}
               onChange={(event) =>
                 setDraft((current) => ({
                   ...current,
-                  largeFileMb: Math.max(1, Number(event.target.value) || 1),
+                  reminderFrequency: event.target.value as ReminderFrequency,
                 }))
               }
-              className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
-            />
-            <span className="text-body text-black">MB or more</span>
-          </span>
-          <span className="text-caption text-black">
-            Files at or above this size are suggested as large files and large videos.
-          </span>
-        </label>
+              className="rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body text-black"
+            >
+              <option value="off">Off</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+            <span className="text-caption text-black">
+              Shows a reminder in Sweep when it is time for another review.
+            </span>
+          </label>
 
-        <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-          <span className="text-small text-black">Older than</span>
-          <span className="flex items-center gap-2">
-            <input
-              type="number"
-              min={1}
-              value={draft.oldFileDays}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  oldFileDays: Math.max(1, Number(event.target.value) || 1),
-                }))
-              }
-              className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
-            />
-            <span className="text-body text-black">days</span>
-          </span>
-          <span className="text-caption text-black">
-            Applies to old downloads, screenshots, and unused archives.
-          </span>
-        </label>
-      </div>
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
+            <span className="text-small text-black">Alert when Downloads exceeds</span>
+            <span className="flex items-center gap-2">
+              <input
+                type="number"
+                min={0}
+                step={100}
+                value={draft.storageAlertMb}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    storageAlertMb: Math.max(0, Number(event.target.value) || 0),
+                  }))
+                }
+                className="w-28 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+              />
+              <span className="text-body text-black">MB · 0 is off</span>
+            </span>
+            <span className="text-caption text-black">
+              Checks Downloads and Desktop when Sweep opens or finishes a scan.
+            </span>
+          </label>
+        </div>
+      </section>
 
-      <section className="rounded-2xl border-2 border-black p-4">
+      <section className={`rounded-2xl bg-white p-4 ${border("exclusions")}`}>
         <h3 className="text-title text-black">Never scan these folders</h3>
         <p className="mt-1 text-small text-black">
           Excluded folders and everything inside them stay out of scan results and suggestions.
@@ -207,7 +266,7 @@ export function SettingsView({ settings, saving, onSave }: SettingsViewProps) {
         )}
       </section>
 
-      <section className="rounded-2xl border-2 border-black p-4">
+      <section className={`rounded-2xl bg-white p-4 ${border("exclusions")}`}>
         <h3 className="text-title text-black">Never suggest these file types</h3>
         <p className="mt-1 text-small text-black">
           Enter extensions such as <span className="underline underline-offset-2">psd</span> or{" "}
@@ -258,7 +317,7 @@ export function SettingsView({ settings, saving, onSave }: SettingsViewProps) {
         )}
       </section>
 
-      <section className="rounded-2xl border-2 border-black p-4">
+      <section className={`rounded-2xl bg-white p-4 ${border("protected")}`}>
         <h3 className="text-title text-black">Protected files</h3>
         <p className="mt-1 text-small text-black">
           Protected files are never scanned or suggested for cleanup.

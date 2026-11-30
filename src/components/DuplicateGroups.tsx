@@ -47,6 +47,9 @@ export function DuplicateGroups({
               <p className="text-small tabular-nums text-black">
                 {formatBytes(group.size)} each · {formatBytes(group.recoverableBytes)} recoverable
               </p>
+              <p className="w-full text-caption text-black">
+                Why suggested: a full content hash matched across all copies in this group.
+              </p>
             </div>
 
             <div>

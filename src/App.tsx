@@ -17,31 +17,48 @@ import {
   SpinnerIcon,
   TrashIcon,
 } from "./components/icons";
+import { Onboarding } from "./components/Onboarding";
+import { PresetBar } from "./components/PresetBar";
+import { QuickActions } from "./components/QuickActions";
+import { ReminderBanner } from "./components/ReminderBanner";
 import { ScanPanel } from "./components/ScanPanel";
 import { FileTable } from "./components/FileTable";
 import { SettingsView } from "./components/SettingsView";
 import { SummaryCard } from "./components/SummaryCard";
 import { ViewTabs } from "./components/ViewTabs";
-import { formatBytes, formatCount } from "./lib/format";
+import { formatBytes, formatCount, formatDateTime } from "./lib/format";
 import type {
   AppState,
   CategoryFilter,
   CleanupResult,
   DuplicateGroup,
+  PresetRules,
+  ScanPreset,
   ScanProgress,
   ScanResult,
   ScannedFile,
+  SavedPreset,
   Settings,
+  SettingsSection,
   SortKey,
+  StorageAlert,
   ViewKey,
 } from "./types";
 
 type ScanState = "idle" | "scanning" | "ready" | "error";
 type CleanupSource = "clean" | "duplicates";
 
+interface RunScanOptions {
+  folders?: string[];
+  rules?: PresetRules | null;
+  preserveCleanupResult?: boolean;
+}
+
 const defaultSettings: Settings = {
   largeFileMb: 100,
   oldFileDays: 30,
+  reminderFrequency: "off",
+  storageAlertMb: 0,
   excludedFolders: [],
   excludedExtensions: [],
   protectedPaths: [],
@@ -49,7 +66,9 @@ const defaultSettings: Settings = {
 
 const emptyProgress: ScanProgress = {
   scannedFiles: 0,
+  scannedBytes: 0,
   candidates: 0,
+  skipped: 0,
   currentFolder: "",
 };
 
@@ -73,6 +92,10 @@ function defaultDuplicateSelection(groups: DuplicateGroup[]): Set<string> {
   });
 
   return selection;
+}
+
+function keptPathsFrom(groups: DuplicateGroup[]): Record<string, string> {
+  return Object.fromEntries(groups.map((group) => [group.hash, group.recommendedPath]));
 }
 
 function Placeholder({
@@ -99,6 +122,7 @@ function Placeholder({
 function App() {
   const [view, setView] = useState<ViewKey>("clean");
   const [folders, setFolders] = useState<string[]>([]);
+  const [defaultFolders, setDefaultFolders] = useState<string[]>([]);
   const [appState, setAppState] = useState<AppState | null>(null);
   const [scanState, setScanState] = useState<ScanState>("idle");
   const [progress, setProgress] = useState<ScanProgress>(emptyProgress);
@@ -114,24 +138,77 @@ function App() {
   const [cleanupSource, setCleanupSource] = useState<CleanupSource>("clean");
   const [cleaning, setCleaning] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [settingsFocus, setSettingsFocus] = useState<SettingsSection | null>(null);
+  const [storageAlert, setStorageAlert] = useState<StorageAlert | null>(null);
+  const [dismissedReminder, setDismissedReminder] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [cleanupResult, setCleanupResult] = useState<CleanupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
 
+  async function refreshState() {
+    const state = await invoke<AppState>("get_app_state");
+    setAppState(state);
+  }
+
+  async function checkStorage(threshold = settings.storageAlertMb) {
+    if (!threshold) {
+      setStorageAlert(null);
+      return;
+    }
+
+    try {
+      const alert = await invoke<StorageAlert | null>("storage_alert", {
+        thresholdMb: threshold,
+      });
+      setStorageAlert(alert);
+    } catch {
+      setStorageAlert(null);
+    }
+  }
+
   useEffect(() => {
-    invoke<string[]>("default_folders")
-      .then(setFolders)
+    let active = true;
+
+    Promise.all([
+      invoke<string[]>("default_folders"),
+      invoke<AppState>("get_app_state"),
+    ])
+      .then(([defaults, state]) => {
+        if (!active) return;
+
+        setAppState(state);
+        setDefaultFolders(defaults);
+        const restored = state.lastScan;
+        setFolders(restored?.folders?.length ? restored.folders : defaults);
+
+        if (restored) {
+          const result = restored.result;
+          setFiles(result.files);
+          setDuplicateGroups(result.duplicateGroups);
+          setSummary(result);
+          setDuplicateSelected(defaultDuplicateSelection(result.duplicateGroups));
+          setKeptByGroup(keptPathsFrom(result.duplicateGroups));
+          setScanState("ready");
+        }
+
+        if (!state.onboardingDone) setOnboardingOpen(true);
+      })
       .catch((reason: unknown) => {
-        setFolders([]);
-        setError(toMessage(reason));
+        if (active) setError(toMessage(reason));
       });
 
-    invoke<AppState>("get_app_state")
-      .then(setAppState)
-      .catch((reason: unknown) => setError(toMessage(reason)));
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    void checkStorage(settings.storageAlertMb);
+  }, [settings.storageAlertMb]);
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
@@ -172,6 +249,68 @@ function App() {
     [history],
   );
 
+  const lastScanAt = useMemo(
+    () => history.find((entry) => entry.kind === "scan")?.timestamp ?? 0,
+    [history],
+  );
+
+  const reminderDue = useMemo(() => {
+    if (settings.reminderFrequency === "off") return false;
+    if (!lastScanAt) return true;
+
+    const days = settings.reminderFrequency === "weekly" ? 7 : 30;
+    return Date.now() / 1000 - lastScanAt >= days * 86_400;
+  }, [settings.reminderFrequency, lastScanAt]);
+
+  const commonFolders = defaultFolders.length > 0 ? defaultFolders : folders;
+
+  const builtinPresets = useMemo<ScanPreset[]>(
+    () => [
+      {
+        id: "quick",
+        name: "Quick Cleanup",
+        description: "Downloads + Desktop",
+        folders: commonFolders,
+        rules: { largeFileMb: settings.largeFileMb, oldFileDays: settings.oldFileDays },
+        builtin: true,
+      },
+      {
+        id: "large",
+        name: "Large Files",
+        description: "250 MB or more in Downloads + Desktop",
+        folders: commonFolders,
+        rules: { largeFileMb: 250, oldFileDays: settings.oldFileDays },
+        builtin: true,
+      },
+      {
+        id: "custom",
+        name: "Custom Scan",
+        description: "Current folders and rules",
+        folders,
+        rules: null,
+        builtin: true,
+      },
+    ],
+    [commonFolders, folders, settings.largeFileMb, settings.oldFileDays],
+  );
+
+  const savedPresets = useMemo<ScanPreset[]>(
+    () =>
+      (appState?.presets ?? []).map((preset) => ({
+        id: preset.id,
+        name: preset.name,
+        description: `${preset.folders.length} folders · ${preset.largeFileMb} MB+ · ${preset.oldFileDays} days`,
+        folders: preset.folders,
+        rules: {
+          largeFileMb: preset.largeFileMb,
+          oldFileDays: preset.oldFileDays,
+        },
+      })),
+    [appState],
+  );
+
+  const presets = [...builtinPresets, ...savedPresets];
+
   const selectedFiles = useMemo(
     () => files.filter((file) => selected.has(file.path)),
     [files, selected],
@@ -183,7 +322,10 @@ function App() {
   );
 
   const duplicateFiles = useMemo(
-    () => duplicateGroups.flatMap((group) => group.files).filter((file) => duplicateSelected.has(file.path)),
+    () =>
+      duplicateGroups
+        .flatMap((group) => group.files)
+        .filter((file) => duplicateSelected.has(file.path)),
     [duplicateGroups, duplicateSelected],
   );
 
@@ -211,12 +353,8 @@ function App() {
     setActiveCategory("all");
     setScanState("idle");
     setCleanupResult(null);
+    setNotice(null);
     setProgress(emptyProgress);
-  }
-
-  async function refreshState() {
-    const state = await invoke<AppState>("get_app_state");
-    setAppState(state);
   }
 
   async function loadDefaults() {
@@ -254,14 +392,16 @@ function App() {
     clearResults();
   }
 
-  async function runScan(preserveCleanupResult = false) {
-    if (folders.length === 0) {
+  async function runScan(options: RunScanOptions = {}) {
+    const targetFolders = options.folders ?? folders;
+    if (targetFolders.length === 0) {
       setError("Add at least one folder before scanning.");
       return;
     }
 
     setScanState("scanning");
     setError(null);
+    setNotice(null);
     setFiles([]);
     setDuplicateGroups([]);
     setSummary(null);
@@ -270,24 +410,82 @@ function App() {
     setKeptByGroup({});
     setActiveCategory("all");
     setProgress(emptyProgress);
-    if (!preserveCleanupResult) setCleanupResult(null);
+    if (!options.preserveCleanupResult) setCleanupResult(null);
 
     try {
-      const result = await invoke<ScanResult>("scan_folders", { folders });
+      const result = await invoke<ScanResult>("scan_folders", {
+        folders: targetFolders,
+        rules: options.rules ?? null,
+      });
+
       setFiles(result.files);
       setDuplicateGroups(result.duplicateGroups);
       setSummary(result);
       setDuplicateSelected(defaultDuplicateSelection(result.duplicateGroups));
-      setKeptByGroup(
-        Object.fromEntries(
-          result.duplicateGroups.map((group) => [group.hash, group.recommendedPath]),
-        ),
-      );
+      setKeptByGroup(keptPathsFrom(result.duplicateGroups));
       setScanState("ready");
+      if (result.cancelled) {
+        setNotice("Scan cancelled. Partial results are shown below.");
+      }
+
+      await refreshState();
+      await checkStorage();
     } catch (reason) {
       setError(toMessage(reason));
       setScanState("error");
     }
+  }
+
+  async function cancelScan() {
+    try {
+      await invoke("cancel_scan");
+    } catch (reason) {
+      setError(toMessage(reason));
+    }
+  }
+
+  function runPreset(preset: ScanPreset) {
+    setFolders(preset.folders);
+    setView("clean");
+    void runScan({ folders: preset.folders, rules: preset.rules });
+  }
+
+  async function savePreset(name: string) {
+    const preset: SavedPreset = {
+      id: `preset-${Date.now()}`,
+      name,
+      folders,
+      largeFileMb: settings.largeFileMb,
+      oldFileDays: settings.oldFileDays,
+    };
+
+    try {
+      setAppState(await invoke<AppState>("save_preset", { preset }));
+    } catch (reason) {
+      setError(toMessage(reason));
+    }
+  }
+
+  async function deletePreset(id: string) {
+    try {
+      setAppState(await invoke<AppState>("delete_preset", { id }));
+    } catch (reason) {
+      setError(toMessage(reason));
+    }
+  }
+
+  async function finishOnboarding() {
+    try {
+      setAppState(await invoke<AppState>("complete_onboarding"));
+    } catch (reason) {
+      setError(toMessage(reason));
+    }
+    setOnboardingOpen(false);
+  }
+
+  function openSettings(section: SettingsSection) {
+    setSettingsFocus(section);
+    setView("settings");
   }
 
   function toggleFile(path: string) {
@@ -355,7 +553,7 @@ function App() {
       if (cleanupSource === "duplicates") setDuplicateSelected(new Set());
       else setSelected(new Set());
 
-      await runScan(true);
+      await runScan({ preserveCleanupResult: true });
       await refreshState();
     } catch (reason) {
       setError(toMessage(reason));
@@ -372,6 +570,7 @@ function App() {
     try {
       const state = await invoke<AppState>("update_settings", { settings: next });
       setAppState(state);
+      await checkStorage(next.storageAlertMb);
 
       if (folders.length > 0) await runScan();
       else clearResults();
@@ -436,6 +635,60 @@ function App() {
           </div>
         )}
 
+        {notice && (
+          <div className="flex items-start gap-3 rounded-xl border-2 border-dashed border-black px-4 py-3 text-body text-black">
+            <CheckIcon className="mt-0.5 h-5 w-5 shrink-0" />
+            <span className="flex-1">{notice}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              aria-label="Dismiss notice"
+              className="rounded-lg border-2 border-black p-1 hover:bg-black hover:text-white"
+            >
+              <CloseIcon className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {reminderDue && dismissedReminder !== "scan" && (
+          <ReminderBanner
+            kind="scan"
+            title="Time for a quick review"
+            description={
+              lastScanAt
+                ? `Your last scan was ${formatDateTime(lastScanAt)}.`
+                : "You haven't run a scan yet."
+            }
+            actionLabel="Run Quick Cleanup"
+            onAction={() => {
+              setDismissedReminder("scan");
+              runPreset(builtinPresets[0]);
+            }}
+            onDismiss={() => setDismissedReminder("scan")}
+          />
+        )}
+
+        {storageAlert && dismissedReminder !== `storage:${storageAlert.folder}` && (
+          <ReminderBanner
+            kind="storage"
+            title={`${storageAlert.folder} is growing`}
+            description={`${formatBytes(storageAlert.bytes)} in use · alert at ${formatBytes(storageAlert.thresholdBytes)}`}
+            actionLabel="Review with Quick Cleanup"
+            onAction={() => {
+              setDismissedReminder(`storage:${storageAlert.folder}`);
+              runPreset(builtinPresets[0]);
+            }}
+            onDismiss={() => setDismissedReminder(`storage:${storageAlert.folder}`)}
+          />
+        )}
+
+        {appState?.lastScan && scanState === "ready" && (
+          <div className="rounded-xl border-2 border-dashed border-black px-4 py-2.5 text-small text-black">
+            Previous results from {formatDateTime(appState.lastScan.timestamp)} ·{" "}
+            {formatCount(appState.lastScan.result.scannedFiles)} files checked
+          </div>
+        )}
+
         {cleanupResult && (cleanupResult.moved > 0 || cleanupResult.failed.length > 0) && (
           <div
             className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-body font-normal text-black ${
@@ -482,6 +735,13 @@ function App() {
 
         <div className="grid flex-1 gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
           <aside className="flex flex-col gap-5">
+            <PresetBar
+              presets={presets}
+              busy={scanState === "scanning" || cleaning}
+              onRun={runPreset}
+              onSave={(name) => void savePreset(name)}
+              onDelete={(id) => void deletePreset(id)}
+            />
             <FolderSelection
               folders={folders}
               disabled={scanState === "scanning" || cleaning}
@@ -495,7 +755,9 @@ function App() {
               canScan={folders.length > 0 && !cleaning}
               progress={progress}
               onScan={() => void runScan()}
+              onCancel={() => void cancelScan()}
             />
+            <QuickActions onOpen={openSettings} />
           </aside>
 
           <main className="flex min-w-0 flex-col gap-5">
@@ -522,7 +784,7 @@ function App() {
               <SummaryCard
                 label="Space freed"
                 value={formatBytes(totalFreed)}
-                hint={`${formatCount(history.length)} cleanups recorded`}
+                hint={`${formatCount(history.filter((entry) => entry.kind === "cleanup").length)} cleanups recorded`}
                 tone="success"
               />
             </div>
@@ -533,7 +795,7 @@ function App() {
                   <div>
                     <h2 className="text-title font-normal text-black">Cleanup candidates</h2>
                     <p className="mt-0.5 text-small text-black">
-                      Review each file before choosing what to remove.
+                      Review each file and why it matched before choosing.
                     </p>
                   </div>
                   <CategoryTabs
@@ -548,7 +810,7 @@ function App() {
                     <Placeholder
                       icon={<SearchIcon className="h-7 w-7" />}
                       title="Ready to scan"
-                      description="Choose your folders and click Scan folders to find files worth cleaning up."
+                      description="Pick a quick preset above, or choose your folders and click Scan folders."
                     />
                   )}
 
@@ -559,6 +821,9 @@ function App() {
                       <p className="text-body text-black">
                         {formatCount(progress.scannedFiles)} files checked ·{" "}
                         {formatCount(progress.candidates)} candidates found
+                      </p>
+                      <p className="max-w-md truncate text-small" title={progress.currentFolder}>
+                        {progress.currentFolder || "Preparing"}
                       </p>
                     </div>
                   )}
@@ -711,6 +976,7 @@ function App() {
                 <SettingsView
                   settings={settings}
                   saving={savingSettings}
+                  focusSection={settingsFocus}
                   onSave={(next) => void saveSettings(next)}
                 />
               </section>
@@ -718,6 +984,8 @@ function App() {
           </main>
         </div>
       </div>
+
+      {onboardingOpen && <Onboarding onFinish={() => void finishOnboarding()} />}
 
       {confirmOpen && (
         <ConfirmDialog

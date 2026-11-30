@@ -3,12 +3,19 @@ use std::{
     fs,
     io::Read,
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex,
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use tauri::Emitter;
 use walkdir::WalkDir;
+
+static ACTIVE_SCAN: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
 
 const CATEGORY_LARGE: &str = "large";
 const CATEGORY_OLD: &str = "old";
@@ -38,6 +45,8 @@ const IMAGE_EXTENSIONS: &[&str] = &[".png", ".jpg", ".jpeg", ".heic", ".webp"];
 struct Settings {
     large_file_mb: u64,
     old_file_days: u64,
+    reminder_frequency: String,
+    storage_alert_mb: u64,
     excluded_folders: Vec<String>,
     excluded_extensions: Vec<String>,
     protected_paths: Vec<String>,
@@ -48,11 +57,33 @@ impl Default for Settings {
         Self {
             large_file_mb: 100,
             old_file_days: 30,
+            reminder_frequency: "off".to_string(),
+            storage_alert_mb: 0,
             excluded_folders: Vec::new(),
             excluded_extensions: Vec::new(),
             protected_paths: Vec::new(),
         }
     }
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[serde(default)]
+struct SavedPreset {
+    id: String,
+    name: String,
+    folders: Vec<String>,
+    large_file_mb: u64,
+    old_file_days: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PresetRules {
+    #[serde(default)]
+    large_file_mb: Option<u64>,
+    #[serde(default)]
+    old_file_days: Option<u64>,
 }
 
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
@@ -67,15 +98,7 @@ struct HistoryEntry {
     freed_bytes: u64,
 }
 
-#[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[serde(default)]
-struct AppState {
-    settings: Settings,
-    history: Vec<HistoryEntry>,
-}
-
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ScannedFile {
     path: String,
@@ -87,7 +110,7 @@ struct ScannedFile {
     categories: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DuplicateGroup {
     hash: String,
@@ -97,7 +120,7 @@ struct DuplicateGroup {
     files: Vec<ScannedFile>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ScanResult {
     files: Vec<ScannedFile>,
@@ -106,6 +129,26 @@ struct ScanResult {
     scanned_files: usize,
     scanned_bytes: u64,
     skipped: usize,
+    cancelled: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LastScan {
+    timestamp: i64,
+    folders: Vec<String>,
+    result: ScanResult,
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[serde(default)]
+struct AppState {
+    settings: Settings,
+    history: Vec<HistoryEntry>,
+    onboarding_done: bool,
+    presets: Vec<SavedPreset>,
+    last_scan: Option<LastScan>,
 }
 
 #[derive(Debug, Serialize)]
@@ -121,6 +164,14 @@ struct CleanupResult {
     moved: usize,
     failed: Vec<TrashFailure>,
     freed_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StorageAlert {
+    folder: String,
+    bytes: u64,
+    threshold_bytes: u64,
 }
 
 fn state_path() -> Result<PathBuf, String> {
@@ -168,6 +219,31 @@ fn update_settings(settings: Settings) -> Result<AppState, String> {
     Ok(state)
 }
 
+#[tauri::command]
+fn complete_onboarding() -> Result<AppState, String> {
+    let mut state = load_state();
+    state.onboarding_done = true;
+    save_state(&state)?;
+    Ok(state)
+}
+
+#[tauri::command]
+fn save_preset(preset: SavedPreset) -> Result<AppState, String> {
+    let mut state = load_state();
+    state.presets.retain(|existing| existing.id != preset.id);
+    state.presets.push(preset);
+    save_state(&state)?;
+    Ok(state)
+}
+
+#[tauri::command]
+fn delete_preset(id: String) -> Result<AppState, String> {
+    let mut state = load_state();
+    state.presets.retain(|preset| preset.id != id);
+    save_state(&state)?;
+    Ok(state)
+}
+
 fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) {
     let mut state = load_state();
     let timestamp = unix_seconds(SystemTime::now());
@@ -209,19 +285,74 @@ fn default_folders() -> Vec<String> {
 }
 
 #[tauri::command]
-async fn scan_folders(folders: Vec<String>, app: tauri::AppHandle) -> Result<ScanResult, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let settings = load_state().settings;
-        scan_blocking(folders, settings, app)
+async fn scan_folders(
+    folders: Vec<String>,
+    rules: Option<PresetRules>,
+    app: tauri::AppHandle,
+) -> Result<ScanResult, String> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
+        *active = Some(cancel.clone());
+    }
+
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        let mut settings = load_state().settings;
+        if let Some(rules) = rules {
+            if let Some(value) = rules.large_file_mb {
+                settings.large_file_mb = value.max(1);
+            }
+            if let Some(value) = rules.old_file_days {
+                settings.old_file_days = value.max(1);
+            }
+        }
+
+        scan_blocking(folders, settings, app, cancel)
     })
-    .await
-    .map_err(|error| error.to_string())?
+    .await;
+
+    {
+        let mut active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
+        *active = None;
+    }
+
+    joined.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+fn cancel_scan() -> Result<(), String> {
+    let active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
+    if let Some(flag) = active.as_ref() {
+        flag.store(true, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+fn emit_progress(
+    app: &tauri::AppHandle,
+    scanned_files: usize,
+    scanned_bytes: u64,
+    candidates: usize,
+    skipped: usize,
+    folder: &str,
+) {
+    let _ = app.emit(
+        "scan-progress",
+        serde_json::json!({
+            "scannedFiles": scanned_files,
+            "scannedBytes": scanned_bytes,
+            "candidates": candidates,
+            "skipped": skipped,
+            "currentFolder": folder,
+        }),
+    );
 }
 
 fn scan_blocking(
     folders: Vec<String>,
     settings: Settings,
     app: tauri::AppHandle,
+    cancel: Arc<AtomicBool>,
 ) -> Result<ScanResult, String> {
     let mut records = Vec::new();
     let mut seen = HashSet::new();
@@ -229,9 +360,14 @@ fn scan_blocking(
     let mut scanned_bytes = 0u64;
     let mut skipped = 0usize;
     let now = unix_seconds(SystemTime::now());
+    let mut last_emit = Instant::now() - Duration::from_millis(250);
 
-    for folder in folders {
-        let root = PathBuf::from(&folder);
+    for folder in &folders {
+        if cancel.load(Ordering::SeqCst) {
+            break;
+        }
+
+        let root = PathBuf::from(folder);
         if !root.is_dir() || is_excluded(&root, &settings) {
             skipped += 1;
             continue;
@@ -240,6 +376,10 @@ fn scan_blocking(
         let in_downloads = has_component(&root, "downloads");
 
         for entry in WalkDir::new(&root) {
+            if cancel.load(Ordering::SeqCst) {
+                break;
+            }
+
             let entry = match entry {
                 Ok(entry) => entry,
                 Err(_) => {
@@ -304,29 +444,35 @@ fn scan_blocking(
                 categories,
             });
 
-            if scanned_files % 25 == 0 {
-                let _ = app.emit(
-                    "scan-progress",
-                    serde_json::json!({
-                        "scannedFiles": scanned_files,
-                        "candidates": records.len(),
-                        "currentFolder": folder,
-                    }),
+            if scanned_files % 25 == 0 || last_emit.elapsed() >= Duration::from_millis(250) {
+                emit_progress(
+                    &app,
+                    scanned_files,
+                    scanned_bytes,
+                    records.len(),
+                    skipped,
+                    folder,
                 );
+                last_emit = Instant::now();
             }
         }
 
-        let _ = app.emit(
-            "scan-progress",
-            serde_json::json!({
-                "scannedFiles": scanned_files,
-                "candidates": records.len(),
-                "currentFolder": folder,
-            }),
+        emit_progress(
+            &app,
+            scanned_files,
+            scanned_bytes,
+            records.len(),
+            skipped,
+            folder,
         );
     }
 
-    let duplicate_groups = find_duplicates(&mut records, &mut skipped);
+    let cancelled = cancel.load(Ordering::SeqCst);
+    let duplicate_groups = if cancelled {
+        Vec::new()
+    } else {
+        find_duplicates(&mut records, &mut skipped, &cancel)
+    };
     let duplicate_bytes = duplicate_groups
         .iter()
         .map(|group| group.recoverable_bytes)
@@ -338,7 +484,33 @@ fn scan_blocking(
         .collect();
     files.sort_by(|a, b| b.size.cmp(&a.size));
 
-    record_history("scan", scanned_files, skipped, 0);
+    if !cancelled {
+        record_history("scan", scanned_files, skipped, 0);
+
+        let stored = ScanResult {
+            files: files.iter().take(200).cloned().collect(),
+            duplicate_groups: duplicate_groups
+                .iter()
+                .map(|group| DuplicateGroup {
+                    files: group.files.iter().take(10).cloned().collect(),
+                    ..group.clone()
+                })
+                .collect(),
+            duplicate_bytes,
+            scanned_files,
+            scanned_bytes,
+            skipped,
+            cancelled: false,
+        };
+
+        let mut state = load_state();
+        state.last_scan = Some(LastScan {
+            timestamp: unix_seconds(SystemTime::now()),
+            folders: folders.clone(),
+            result: stored,
+        });
+        let _ = save_state(&state);
+    }
 
     Ok(ScanResult {
         files,
@@ -347,6 +519,7 @@ fn scan_blocking(
         scanned_files,
         scanned_bytes,
         skipped,
+        cancelled,
     })
 }
 
@@ -389,7 +562,15 @@ fn categorize(
     categories
 }
 
-fn find_duplicates(records: &mut [ScannedFile], skipped: &mut usize) -> Vec<DuplicateGroup> {
+fn find_duplicates(
+    records: &mut [ScannedFile],
+    skipped: &mut usize,
+    cancel: &AtomicBool,
+) -> Vec<DuplicateGroup> {
+    if cancel.load(Ordering::SeqCst) {
+        return Vec::new();
+    }
+
     let mut by_size: HashMap<u64, Vec<usize>> = HashMap::new();
 
     for (index, file) in records.iter().enumerate() {
@@ -401,16 +582,36 @@ fn find_duplicates(records: &mut [ScannedFile], skipped: &mut usize) -> Vec<Dupl
     let mut groups = Vec::new();
 
     for indices in by_size.values() {
+        if cancel.load(Ordering::SeqCst) {
+            return Vec::new();
+        }
+
         if indices.len() < 2 {
             continue;
         }
 
-        let mut by_hash: HashMap<String, Vec<usize>> = HashMap::new();
+        let hashed: Vec<Option<(usize, String)>> = indices
+            .par_iter()
+            .map(|&index| {
+                if cancel.load(Ordering::SeqCst) {
+                    return None;
+                }
 
-        for &index in indices {
-            match hash_file(Path::new(&records[index].path)) {
-                Ok(hash) => by_hash.entry(hash).or_default().push(index),
-                Err(_) => *skipped += 1,
+                hash_file(Path::new(&records[index].path))
+                    .ok()
+                    .map(|hash| (index, hash))
+            })
+            .collect();
+
+        if cancel.load(Ordering::SeqCst) {
+            return Vec::new();
+        }
+
+        let mut by_hash: HashMap<String, Vec<usize>> = HashMap::new();
+        for item in hashed {
+            match item {
+                Some((index, hash)) => by_hash.entry(hash).or_default().push(index),
+                None => *skipped += 1,
             }
         }
 
@@ -464,6 +665,53 @@ fn hash_file(path: &Path) -> Result<String, String> {
     Ok(hasher.finalize().to_hex().to_string())
 }
 
+#[tauri::command]
+async fn storage_alert(threshold_mb: u64) -> Result<Option<StorageAlert>, String> {
+    tauri::async_runtime::spawn_blocking(move || storage_alert_blocking(threshold_mb))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+fn storage_alert_blocking(threshold_mb: u64) -> Result<Option<StorageAlert>, String> {
+    if threshold_mb == 0 {
+        return Ok(None);
+    }
+
+    let candidates = [
+        ("Downloads", dirs::download_dir()),
+        ("Desktop", dirs::desktop_dir()),
+    ];
+    let threshold = threshold_mb.saturating_mul(1024 * 1024);
+    let mut largest: Option<(String, u64)> = None;
+
+    for (label, directory) in candidates {
+        let Some(directory) = directory else {
+            continue;
+        };
+
+        let mut bytes = 0u64;
+        for entry in WalkDir::new(directory) {
+            if let Ok(entry) = entry {
+                if entry.file_type().is_file() {
+                    if let Ok(metadata) = entry.metadata() {
+                        bytes += metadata.len();
+                    }
+                }
+            }
+        }
+
+        if bytes >= threshold && largest.as_ref().map_or(true, |(_, value)| bytes > *value) {
+            largest = Some((label.to_string(), bytes));
+        }
+    }
+
+    Ok(largest.map(|(folder, bytes)| StorageAlert {
+        folder,
+        bytes,
+        threshold_bytes: threshold,
+    }))
+}
+
 fn is_excluded(path: &Path, settings: &Settings) -> bool {
     let normalized = normalize_path(path);
 
@@ -513,7 +761,9 @@ fn is_screenshot(path: &Path) -> bool {
         .unwrap_or_default();
 
     has_extension(path, IMAGE_EXTENSIONS)
-        && (name.contains("screenshot") || name.contains("screen shot") || name.contains("screen recording"))
+        && (name.contains("screenshot")
+            || name.contains("screen shot")
+            || name.contains("screen recording"))
 }
 
 fn file_type(path: &Path) -> String {
@@ -604,8 +854,13 @@ pub fn run() {
             default_folders,
             get_app_state,
             update_settings,
+            complete_onboarding,
+            save_preset,
+            delete_preset,
             clear_history,
             scan_folders,
+            cancel_scan,
+            storage_alert,
             move_to_trash
         ])
         .run(tauri::generate_context!())

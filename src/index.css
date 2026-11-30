@@ -32,4 +32,22 @@
   input::placeholder {
     color: black;
   }
+
+  select {
+    color: black;
+    background-color: white;
+  }
+}
+
+@keyframes scan-track {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+.scan-track {
+  animation: scan-track 1.4s linear infinite;
 }
