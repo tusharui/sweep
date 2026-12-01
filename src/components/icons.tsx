@@ -19,6 +19,15 @@ export function FolderIcon(props: IconProps) {
   );
 }
 
+export function RevealIcon(props: IconProps) {
+  return (
+    <svg {...base} {...props}>
+      <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h3.9c.7 0 1.3.3 1.8.8l1.1 1.2h6.2A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" />
+      <path d="M12 13h5m-2-2 2 2-2 2" />
+    </svg>
+  );
+}
+
 export function PlusIcon(props: IconProps) {
   return (
     <svg {...base} {...props}>

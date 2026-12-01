@@ -1,6 +1,6 @@
 import { formatAge, formatBytes, formatCount, formatDate } from "../lib/format";
 import type { DuplicateGroup } from "../types";
-import { CheckIcon, CopyIcon } from "./icons";
+import { CheckIcon, CopyIcon, RevealIcon } from "./icons";
 
 interface DuplicateGroupsProps {
   groups: DuplicateGroup[];
@@ -10,6 +10,7 @@ interface DuplicateGroupsProps {
   onToggle: (path: string) => void;
   onKeep: (group: DuplicateGroup, path: string) => void;
   onCleanup: () => void;
+  onReveal: (path: string) => void;
 }
 
 export function DuplicateGroups({
@@ -20,6 +21,7 @@ export function DuplicateGroups({
   onToggle,
   onKeep,
   onCleanup,
+  onReveal,
 }: DuplicateGroupsProps) {
   const allFiles = groups.flatMap((group) => group.files);
   const selectedFiles = allFiles.filter((file) => selected.has(file.path));
@@ -60,6 +62,10 @@ export function DuplicateGroups({
                 return (
                   <div
                     key={file.path}
+                    onDoubleClick={(event) => {
+                      if ((event.target as HTMLElement).closest("input, button")) return;
+                      onReveal(file.path);
+                    }}
                     className={`flex flex-wrap items-center gap-3 border-b border-black px-4 py-3 last:border-b-0 ${
                       isSelected ? "bg-black text-white" : "hover:bg-black hover:text-white"
                     }`}
@@ -82,6 +88,15 @@ export function DuplicateGroups({
                             Keep
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => onReveal(file.path)}
+                          aria-label={`Show ${file.name} in Explorer`}
+                          title="Show in Explorer"
+                          className="inline-flex shrink-0 rounded-lg border-2 border-current p-1 hover:bg-black hover:text-white"
+                        >
+                          <RevealIcon className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                       <p className="mt-0.5 max-w-[360px] truncate text-caption" title={file.location}>
                         {file.location}

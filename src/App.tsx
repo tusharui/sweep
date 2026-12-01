@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { check as checkForUpdate, Update } from "@tauri-apps/plugin-updater";
 import { CategoryTabs } from "./components/CategoryTabs";
 import { ConfirmDialog } from "./components/ConfirmDialog";
@@ -529,6 +530,14 @@ function App() {
     setView("settings");
   }
 
+  async function revealFile(path: string) {
+    try {
+      await revealItemInDir(path);
+    } catch (reason) {
+      setError(`Could not show file in Explorer: ${toMessage(reason)}`);
+    }
+  }
+
   function toggleFile(path: string) {
     setSelected((current) => {
       const next = new Set(current);
@@ -909,7 +918,8 @@ function App() {
                   <div>
                     <h2 className="text-title font-normal text-black">Cleanup candidates</h2>
                     <p className="mt-0.5 text-small text-black">
-                      Review each file and why it matched before choosing.
+                      Review each file and why it matched before choosing. Double-click a row or
+                      use the folder icon to show it in Explorer.
                     </p>
                   </div>
                   <CategoryTabs
@@ -983,6 +993,7 @@ function App() {
                       onSortChange={setSortBy}
                       onToggle={toggleFile}
                       onToggleAll={toggleAllVisible}
+                      onReveal={(path) => void revealFile(path)}
                     />
                   )}
                 </div>
@@ -1015,7 +1026,8 @@ function App() {
                   <div>
                     <h2 className="text-title font-normal text-black">Duplicate files</h2>
                     <p className="mt-0.5 text-small text-black">
-                      Identical content, grouped for careful review.
+                      Identical content, grouped for careful review. Double-click a row or use the
+                      folder icon to show it in Explorer.
                     </p>
                   </div>
                   <p className="text-small tabular-nums text-black">
@@ -1081,6 +1093,7 @@ function App() {
                       onToggle={toggleDuplicate}
                       onKeep={keepDuplicate}
                       onCleanup={() => requestCleanup("duplicates")}
+                      onReveal={(path) => void revealFile(path)}
                     />
                   )}
                 </div>

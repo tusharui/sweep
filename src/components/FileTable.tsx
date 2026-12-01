@@ -6,7 +6,7 @@ import {
   type ScannedFile,
   type SortKey,
 } from "../types";
-import { ChevronIcon } from "./icons";
+import { ChevronIcon, RevealIcon } from "./icons";
 
 interface FileTableProps {
   files: ScannedFile[];
@@ -15,6 +15,7 @@ interface FileTableProps {
   onSortChange: (sort: SortKey) => void;
   onToggle: (path: string) => void;
   onToggleAll: (checked: boolean) => void;
+  onReveal: (path: string) => void;
 }
 
 const categoryStyles: Record<Category, string> = {
@@ -59,6 +60,7 @@ export function FileTable({
   onSortChange,
   onToggle,
   onToggleAll,
+  onReveal,
 }: FileTableProps) {
   const allSelected = files.length > 0 && files.every((file) => selected.has(file.path));
 
@@ -111,6 +113,10 @@ export function FileTable({
             return (
               <tr
                 key={file.path}
+                onDoubleClick={(event) => {
+                  if ((event.target as HTMLElement).closest("input, button")) return;
+                  onReveal(file.path);
+                }}
                 className={`border-b border-black hover:bg-black hover:text-white ${
                   isSelected ? "bg-black text-white" : ""
                 }`}
@@ -127,10 +133,23 @@ export function FileTable({
                   />
                 </td>
                 <td className="px-3 py-3 align-top">
-                  <p className="max-w-[280px] truncate font-normal" title={file.name}>
-                    {file.name}
-                  </p>
-                  <p className="mt-0.5 text-caption font-normal uppercase">{file.fileType}</p>
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0">
+                      <p className="max-w-[280px] truncate font-normal" title={file.name}>
+                        {file.name}
+                      </p>
+                      <p className="mt-0.5 text-caption font-normal uppercase">{file.fileType}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onReveal(file.path)}
+                      aria-label={`Show ${file.name} in Explorer`}
+                      title="Show in Explorer"
+                      className="shrink-0 rounded-lg border-2 border-current p-1 hover:bg-black hover:text-white"
+                    >
+                      <RevealIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </td>
                 <td className="px-3 py-3 align-top">
                   <p className="max-w-[240px] truncate text-small" title={file.location}>
