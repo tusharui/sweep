@@ -152,6 +152,7 @@ function App() {
   const [availableVersion, setAvailableVersion] = useState<string | null>(null);
   const updateRef = useRef<Update | null>(null);
   const notifiedRef = useRef<Set<string>>(new Set());
+  const scanningRef = useRef(false);
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
@@ -448,12 +449,15 @@ function App() {
   }
 
   async function runScan(options: RunScanOptions = {}) {
+    if (scanningRef.current) return;
+
     const targetFolders = options.folders ?? folders;
     if (targetFolders.length === 0) {
       setError("Add at least one folder before scanning.");
       return;
     }
 
+    scanningRef.current = true;
     setScanState("scanning");
     setError(null);
     setNotice(null);
@@ -488,6 +492,8 @@ function App() {
     } catch (reason) {
       setError(toMessage(reason));
       setScanState("error");
+    } finally {
+      scanningRef.current = false;
     }
   }
 
@@ -797,6 +803,7 @@ function App() {
               runPreset(builtinPresets[0]);
             }}
             onDismiss={() => setDismissedReminder("scan")}
+            disabled={scanState === "scanning" || cleaning}
           />
         )}
 
@@ -811,6 +818,7 @@ function App() {
               runPreset(builtinPresets[0]);
             }}
             onDismiss={() => setDismissedReminder(`storage:${storageAlert.folder}`)}
+            disabled={scanState === "scanning" || cleaning}
           />
         )}
 

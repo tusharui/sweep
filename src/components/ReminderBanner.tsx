@@ -7,6 +7,7 @@ interface ReminderBannerProps {
   actionLabel: string;
   onAction: () => void;
   onDismiss: () => void;
+  disabled?: boolean;
 }
 
 export function ReminderBanner({
@@ -16,6 +17,7 @@ export function ReminderBanner({
   actionLabel,
   onAction,
   onDismiss,
+  disabled = false,
 }: ReminderBannerProps) {
   const Icon = kind === "scan" ? RefreshIcon : AlertIcon;
 
@@ -34,7 +36,8 @@ export function ReminderBanner({
         <button
           type="button"
           onClick={onAction}
-          className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-3 py-1.5 text-small text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+          disabled={disabled}
+          className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-3 py-1.5 text-small text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
         >
           {actionLabel}
         </button>
