@@ -17,6 +17,7 @@ use tauri_plugin_notification::NotificationExt;
 use walkdir::WalkDir;
 
 static ACTIVE_SCAN: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+static STATE_LOCK: Mutex<()> = Mutex::new(());
 
 const CATEGORY_LARGE: &str = "large";
 const CATEGORY_OLD: &str = "old";
@@ -274,6 +275,7 @@ fn get_app_state() -> Result<AppState, String> {
 
 #[tauri::command]
 fn update_settings(settings: Settings) -> Result<AppState, String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     state.settings = settings;
     save_state(&state)?;
@@ -282,6 +284,7 @@ fn update_settings(settings: Settings) -> Result<AppState, String> {
 
 #[tauri::command]
 fn complete_onboarding() -> Result<AppState, String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     state.onboarding_done = true;
     save_state(&state)?;
@@ -290,6 +293,7 @@ fn complete_onboarding() -> Result<AppState, String> {
 
 #[tauri::command]
 fn save_preset(preset: SavedPreset) -> Result<AppState, String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     state.presets.retain(|existing| existing.id != preset.id);
     state.presets.push(preset);
@@ -299,14 +303,14 @@ fn save_preset(preset: SavedPreset) -> Result<AppState, String> {
 
 #[tauri::command]
 fn delete_preset(id: String) -> Result<AppState, String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     state.presets.retain(|preset| preset.id != id);
     save_state(&state)?;
     Ok(state)
 }
 
-fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) {
-    let mut state = load_state();
+fn record_history_in(state: &mut AppState, kind: &str, files: usize, failed: usize, freed_bytes: u64) {
     let timestamp = unix_seconds(SystemTime::now());
     let id = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -325,11 +329,20 @@ fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) {
         },
     );
     state.history.truncate(100);
+}
+
+fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) {
+    let Ok(_guard) = STATE_LOCK.lock() else {
+        return;
+    };
+    let mut state = load_state();
+    record_history_in(&mut state, kind, files, failed, freed_bytes);
     let _ = save_state(&state);
 }
 
 #[tauri::command]
 fn clear_history() -> Result<AppState, String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     state.history.clear();
     save_state(&state)?;
@@ -546,8 +559,6 @@ fn scan_blocking(
     files.sort_by(|a, b| b.size.cmp(&a.size));
 
     if !cancelled {
-        record_history("scan", scanned_files, skipped, 0);
-
         let stored = ScanResult {
             files: files.iter().take(200).cloned().collect(),
             duplicate_groups: duplicate_groups
@@ -564,7 +575,11 @@ fn scan_blocking(
             cancelled: false,
         };
 
+        let Ok(_guard) = STATE_LOCK.lock() else {
+            return Err("Could not lock saved state".to_string());
+        };
         let mut state = load_state();
+        record_history_in(&mut state, "scan", scanned_files, skipped, 0);
         state.last_scan = Some(LastScan {
             timestamp: unix_seconds(SystemTime::now()),
             folders: folders.clone(),
