@@ -228,33 +228,48 @@ fn state_path() -> Result<PathBuf, String> {
     Ok(directory.join("state.json"))
 }
 
-fn load_state() -> AppState {
-    let path = match state_path() {
-        Ok(path) => path,
-        Err(_) => return AppState::default(),
-    };
-
+fn read_state_from(path: &Path) -> Result<AppState, String> {
     let contents = match fs::read_to_string(path) {
         Ok(contents) => contents,
-        Err(_) => return AppState::default(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(AppState::default());
+        }
+        Err(error) => return Err(error.to_string()),
     };
 
-    serde_json::from_str(&contents).unwrap_or_default()
+    serde_json::from_str(&contents).map_err(|error| {
+        let _ = fs::copy(path, path.with_extension("json.bak"));
+        format!(
+            "Saved state could not be read: {}. A backup was kept as state.json.bak.",
+            error
+        )
+    })
 }
 
-fn save_state(state: &AppState) -> Result<(), String> {
-    let path = state_path()?;
+fn load_state() -> AppState {
+    state_path()
+        .and_then(|path| read_state_from(&path))
+        .unwrap_or_default()
+}
+
+fn write_state_atomically(path: &Path, state: &AppState) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
 
+    let temp = path.with_extension("json.tmp");
     let contents = serde_json::to_string_pretty(state).map_err(|error| error.to_string())?;
-    fs::write(path, contents).map_err(|error| error.to_string())
+    fs::write(&temp, contents).map_err(|error| error.to_string())?;
+    fs::rename(&temp, path).map_err(|error| error.to_string())
+}
+
+fn save_state(state: &AppState) -> Result<(), String> {
+    write_state_atomically(&state_path()?, state)
 }
 
 #[tauri::command]
 fn get_app_state() -> Result<AppState, String> {
-    Ok(load_state())
+    read_state_from(&state_path()?)
 }
 
 #[tauri::command]
@@ -1084,6 +1099,20 @@ mod tests {
             Path::new("C:/Users/test/Downloads/movie.mp4"),
             &settings
         ));
+    }
+
+    #[test]
+    fn state_writes_are_atomic_and_corrupt_state_is_backed_up() {
+        let folder = TempFolder::new();
+        let path = folder.0.join("state.json");
+        fs::write(&path, "{ broken json").expect("write corrupt state");
+
+        assert!(read_state_from(&path).is_err());
+        assert!(path.with_extension("json.bak").exists());
+
+        write_state_atomically(&path, &AppState::default()).expect("write state");
+        assert!(read_state_from(&path).is_ok());
+        assert!(!path.with_extension("json.tmp").exists());
     }
 
     #[test]
