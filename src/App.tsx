@@ -1001,7 +1001,7 @@ function App() {
                 {scanState === "ready" && files.length > 0 && (
                   <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white px-5 py-3">
                     <p className="text-body text-black">
-                      <span className="underline underline-offset-2">
+                      <span className="font-normal">
                         {formatCount(selectedFiles.length)} selected
                       </span>{" "}
                       · {formatBytes(selectedBytes)} can be reclaimed
