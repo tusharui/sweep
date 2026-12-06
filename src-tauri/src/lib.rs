@@ -758,13 +758,19 @@ fn storage_alert_blocking(threshold_mb: u64) -> Result<Option<StorageAlert>, Str
     }))
 }
 
+fn canonical_or_normalized(path: &Path) -> String {
+    fs::canonicalize(path)
+        .map(|canonical| normalize_path(&canonical))
+        .unwrap_or_else(|_| normalize_path(path))
+}
+
 fn is_excluded(path: &Path, settings: &Settings) -> bool {
-    let normalized = normalize_path(path);
+    let normalized = canonical_or_normalized(path);
 
     if settings
         .protected_paths
         .iter()
-        .any(|protected| normalize_path(Path::new(protected)) == normalized)
+        .any(|protected| canonical_or_normalized(Path::new(protected)) == normalized)
     {
         return true;
     }
@@ -788,7 +794,9 @@ fn is_excluded(path: &Path, settings: &Settings) -> bool {
 }
 
 fn normalize_path(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/").to_lowercase()
+    let raw = path.to_string_lossy();
+    let raw = raw.strip_prefix(r"\\?\").unwrap_or(raw.as_ref());
+    raw.replace('\\', "/").to_lowercase()
 }
 
 fn has_extension(path: &Path, extensions: &[&str]) -> bool {
@@ -1026,6 +1034,21 @@ mod tests {
             Path::new("C:/Users/test/Downloads/movie.mp4"),
             &settings
         ));
+    }
+
+    #[test]
+    fn protected_paths_cannot_be_bypassed_with_dotdot() {
+        let folder = TempFolder::new();
+        let sub = folder.0.join("sub");
+        fs::create_dir_all(&sub).expect("create sub folder");
+        let protected = folder.write("keep.txt", "secret");
+        let alias = sub.join("..").join("keep.txt");
+        let settings = Settings {
+            protected_paths: vec![protected.to_string_lossy().into_owned()],
+            ..Settings::default()
+        };
+
+        assert!(is_excluded(&alias, &settings));
     }
 
     #[test]
