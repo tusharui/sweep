@@ -549,6 +549,7 @@ fn scan_blocking(
 
     let cancelled = cancel.load(Ordering::SeqCst);
     let duplicate_groups = if cancelled {
+        clear_duplicate_categories(&mut records);
         Vec::new()
     } else {
         find_duplicates(&mut records, &mut skipped, &cancel)
@@ -644,12 +645,19 @@ fn categorize(
     categories
 }
 
+fn clear_duplicate_categories(records: &mut [ScannedFile]) {
+    for record in records {
+        record.categories.retain(|category| category != CATEGORY_DUPLICATE);
+    }
+}
+
 fn find_duplicates(
     records: &mut [ScannedFile],
     skipped: &mut usize,
     cancel: &AtomicBool,
 ) -> Vec<DuplicateGroup> {
     if cancel.load(Ordering::SeqCst) {
+        clear_duplicate_categories(records);
         return Vec::new();
     }
 
@@ -665,6 +673,7 @@ fn find_duplicates(
 
     for indices in by_size.values() {
         if cancel.load(Ordering::SeqCst) {
+            clear_duplicate_categories(records);
             return Vec::new();
         }
 
@@ -686,6 +695,7 @@ fn find_duplicates(
             .collect();
 
         if cancel.load(Ordering::SeqCst) {
+            clear_duplicate_categories(records);
             return Vec::new();
         }
 
@@ -1180,6 +1190,9 @@ mod tests {
         let cancelled = AtomicBool::new(true);
         let groups = find_duplicates(&mut records, &mut skipped, &cancelled);
         assert!(groups.is_empty());
+        assert!(!records
+            .iter()
+            .any(|file| file.categories.iter().any(|c| c == CATEGORY_DUPLICATE)));
     }
 
     #[test]
