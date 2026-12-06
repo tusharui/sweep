@@ -156,6 +156,8 @@ function App() {
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -167,7 +169,7 @@ function App() {
     setAppState(state);
   }
 
-  async function checkStorage(threshold = settings.storageAlertMb) {
+  async function checkStorage(threshold = settingsRef.current.storageAlertMb) {
     if (!threshold) {
       setStorageAlert(null);
       return;
@@ -639,6 +641,7 @@ function App() {
     try {
       const state = await invoke<AppState>("update_settings", { settings: next });
       setAppState(state);
+      settingsRef.current = state.settings;
       await checkStorage(next.storageAlertMb);
 
       if (folders.length > 0) await runScan();
