@@ -4,7 +4,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -16,7 +16,8 @@ use tauri::Emitter;
 use tauri_plugin_notification::NotificationExt;
 use walkdir::WalkDir;
 
-static ACTIVE_SCAN: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+static ACTIVE_SCAN: Mutex<Option<(u64, Arc<AtomicBool>)>> = Mutex::new(None);
+static NEXT_SCAN_ID: AtomicU64 = AtomicU64::new(1);
 static STATE_LOCK: Mutex<()> = Mutex::new(());
 
 const CATEGORY_LARGE: &str = "large";
@@ -364,10 +365,11 @@ async fn scan_folders(
     rules: Option<PresetRules>,
     app: tauri::AppHandle,
 ) -> Result<ScanResult, String> {
+    let scan_id = NEXT_SCAN_ID.fetch_add(1, Ordering::SeqCst);
     let cancel = Arc::new(AtomicBool::new(false));
     {
         let mut active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
-        *active = Some(cancel.clone());
+        *active = Some((scan_id, cancel.clone()));
     }
 
     let joined = tauri::async_runtime::spawn_blocking(move || {
@@ -387,17 +389,21 @@ async fn scan_folders(
 
     {
         let mut active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
-        *active = None;
+        if active.as_ref().map(|(id, _)| *id == scan_id).unwrap_or(false) {
+            *active = None;
+        }
     }
 
     joined.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn cancel_scan() -> Result<(), String> {
+fn cancel_scan(scan_id: Option<u64>) -> Result<(), String> {
     let active = ACTIVE_SCAN.lock().map_err(|error| error.to_string())?;
-    if let Some(flag) = active.as_ref() {
-        flag.store(true, Ordering::SeqCst);
+    if let Some((active_id, flag)) = active.as_ref() {
+        if scan_id.map_or(true, |id| id == *active_id) {
+            flag.store(true, Ordering::SeqCst);
+        }
     }
     Ok(())
 }
