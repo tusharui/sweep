@@ -91,10 +91,17 @@ function toMessage(error: unknown): string {
   }
 }
 
+function readStoredTheme(): Theme | null {
+  try {
+    const stored = localStorage.getItem("sweep-theme");
+    return stored === "light" || stored === "dark" ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
 function getInitialTheme(): Theme {
-  const stored = localStorage.getItem("sweep-theme");
-  if (stored === "light" || stored === "dark") return stored;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  return readStoredTheme() ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }
 
 function Placeholder({
@@ -154,6 +161,8 @@ function App() {
   const updateRef = useRef<Update | null>(null);
   const notifiedRef = useRef<Set<string>>(new Set());
   const scanningRef = useRef(false);
+  const themeFollowsSystemRef = useRef(readStoredTheme() === null);
+  const themeInitializedRef = useRef(false);
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
@@ -162,8 +171,26 @@ function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("sweep-theme", theme);
+    if (themeInitializedRef.current && !themeFollowsSystemRef.current) {
+      try {
+        localStorage.setItem("sweep-theme", theme);
+      } catch {
+        return;
+      }
+    }
+    themeInitializedRef.current = true;
   }, [theme]);
+
+  useEffect(() => {
+    if (!themeFollowsSystemRef.current) return;
+
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event: MediaQueryListEvent) => {
+      setTheme(event.matches ? "dark" : "light");
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
 
   async function refreshState() {
     const state = await invoke<AppState>("get_app_state");
@@ -230,17 +257,22 @@ function App() {
   }, [settings.storageAlertMb]);
 
   useEffect(() => {
+    let active = true;
     let unlisten: (() => void) | undefined;
 
     listen<ScanProgress>("scan-progress", (event) => {
-      setProgress(event.payload);
+      if (active) setProgress(event.payload);
     })
       .then((fn) => {
-        unlisten = fn;
+        if (active) unlisten = fn;
+        else fn();
       })
       .catch(() => undefined);
 
-    return () => unlisten?.();
+    return () => {
+      active = false;
+      unlisten?.();
+    };
   }, []);
 
   const counts = useMemo<Record<CategoryFilter, number>>(
@@ -741,7 +773,10 @@ function App() {
           <div className="flex flex-wrap items-center gap-3">
             <ThemeToggle
               theme={theme}
-              onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+              onToggle={() => {
+                themeFollowsSystemRef.current = false;
+                setTheme((current) => (current === "dark" ? "light" : "dark"));
+              }}
             />
             <button
               type="button"
@@ -917,7 +952,13 @@ function App() {
           </aside>
 
           <main className="flex min-w-0 flex-col gap-5">
-            <ViewTabs active={view} onChange={setView} />
+            <ViewTabs
+              active={view}
+              onChange={(next) => {
+                setSettingsFocus(null);
+                setView(next);
+              }}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <SummaryCard
