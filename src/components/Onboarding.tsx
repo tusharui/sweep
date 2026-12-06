@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CATEGORY_LABELS, CATEGORY_EXPLANATIONS, type Category } from "../types";
 import { useDialogFocus } from "../lib/useDialogFocus";
-import { CheckIcon, ShieldIcon } from "./icons";
+import { CheckIcon } from "./icons";
 
 interface OnboardingProps {
   onFinish: () => void;
@@ -32,7 +32,7 @@ export function Onboarding({ onFinish }: OnboardingProps) {
         className="w-full max-w-lg rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] p-6"
       >
         <div className="flex items-center gap-2 border-b-2 border-[var(--line)] pb-3">
-          <ShieldIcon className="h-5 w-5" />
+          <img src="/sweep-logo.png" alt="" className="h-6 w-6 rounded-md object-cover" />
           <p className="text-small">Step {step + 1} of 3</p>
         </div>
 

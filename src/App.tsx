@@ -760,9 +760,11 @@ function App() {
               <span className="h-3 w-3 rounded-full bg-[var(--inverse)]" />
             </div>
             <div className="h-7 w-px bg-[var(--inverse)]" />
-            <div className="grid h-9 w-9 place-items-center rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] text-[var(--inverse-ink)]">
-              <ShieldIcon className="h-5 w-5" />
-            </div>
+            <img
+              src="/sweep-logo.png"
+              alt=""
+              className="h-9 w-9 rounded-xl border-2 border-[var(--line)] object-cover"
+            />
             <div>
               <h1 className="text-headline font-normal tracking-tight text-[var(--ink)]">Sweep</h1>
               <p className="text-small text-[var(--ink)]">

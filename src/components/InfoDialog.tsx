@@ -8,7 +8,7 @@ import {
   type Category,
   type Diagnostics,
 } from "../types";
-import { CheckIcon, CloseIcon, ShieldIcon } from "./icons";
+import { CheckIcon, CloseIcon } from "./icons";
 
 interface InfoDialogProps {
   diagnostics: Diagnostics | null;
@@ -80,7 +80,7 @@ export function InfoDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b-2 border-[var(--line)] pb-3">
           <div className="flex items-center gap-2">
-            <ShieldIcon className="h-5 w-5" />
+            <img src="/sweep-logo.png" alt="" className="h-6 w-6 rounded-md object-cover" />
             <h2 id="info-title" className="text-title text-[var(--ink)]">
               Help and about Sweep
             </h2>
