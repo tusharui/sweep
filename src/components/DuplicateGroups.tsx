@@ -26,7 +26,10 @@ export function DuplicateGroups({
   const allFiles = groups.flatMap((group) => group.files);
   const selectedFiles = allFiles.filter((file) => selected.has(file.path));
   const selectedBytes = selectedFiles.reduce((total, file) => total + file.size, 0);
-  const recoverableBytes = groups.reduce((total, group) => total + group.recoverableBytes, 0);
+  const recoverableBytes = groups.reduce(
+    (total, group) => total + group.size * Math.max(0, group.files.length - 1),
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-4 p-5">
@@ -47,7 +50,8 @@ export function DuplicateGroups({
                 Group {index + 1} · {formatCount(group.files.length)} identical copies
               </h3>
               <p className="text-small tabular-nums text-[var(--ink)]">
-                {formatBytes(group.size)} each · {formatBytes(group.recoverableBytes)} recoverable
+                {formatBytes(group.size)} each ·{" "}
+                {formatBytes(group.size * Math.max(0, group.files.length - 1))} recoverable
               </p>
               <p className="w-full text-caption text-[var(--ink)]">
                 Why suggested: a full content hash matched across all copies in this group.

@@ -11,7 +11,7 @@ export function HistoryView({ history, onClear }: HistoryViewProps) {
   const totalFreed = history.reduce((total, entry) => total + entry.freedBytes, 0);
   const cleanups = history.filter((entry) => entry.kind === "cleanup");
   const totalFiles = cleanups.reduce((total, entry) => total + entry.files, 0);
-  const failed = history.reduce((total, entry) => total + entry.failed, 0);
+  const failed = cleanups.reduce((total, entry) => total + entry.failed, 0);
 
   return (
     <div className="flex flex-col gap-5 p-5">
