@@ -75,9 +75,12 @@ jobs:
 
           nsis="$(find src-tauri/target/release/bundle/nsis -name '*-setup.exe' -print -quit)"
           msi="$(find src-tauri/target/release/bundle/msi -name '*.msi' -print -quit)"
+          mkdir -p /tmp/sweep-latest
+          cp "$nsis" /tmp/sweep-latest/Sweep-latest-x64-setup.exe
+          cp "$msi" /tmp/sweep-latest/Sweep-latest-x64.msi
           gh release upload "${{ github.ref_name }}" \
-            "$nsis#Sweep-latest-x64-setup.exe" \
-            "$msi#Sweep-latest-x64.msi" --clobber
+            /tmp/sweep-latest/Sweep-latest-x64-setup.exe \
+            /tmp/sweep-latest/Sweep-latest-x64.msi --clobber
 
       - name: Create checksums
         shell: bash
