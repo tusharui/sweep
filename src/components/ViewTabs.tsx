@@ -14,7 +14,7 @@ const views: Array<{ key: ViewKey; label: string }> = [
 
 export function ViewTabs({ active, onChange }: ViewTabsProps) {
   return (
-    <div className="inline-flex overflow-hidden rounded-xl border-2 border-black bg-white" role="tablist" aria-label="Sweep sections">
+    <div className="inline-flex overflow-hidden rounded-xl border-2 border-[var(--line)] bg-[var(--surface)]" role="tablist" aria-label="Sweep sections">
       {views.map((view, index) => {
         const isActive = view.key === active;
 
@@ -26,8 +26,8 @@ export function ViewTabs({ active, onChange }: ViewTabsProps) {
             aria-selected={isActive}
             onClick={() => onChange(view.key)}
             className={`px-4 py-1.5 text-body ${
-              index > 0 ? "border-l-2 border-black" : ""
-            } ${isActive ? "bg-black text-white" : "bg-white text-black hover:bg-black hover:text-white"}`}
+              index > 0 ? "border-l-2 border-[var(--line)]" : ""
+            } ${isActive ? "bg-[var(--inverse)] text-[var(--inverse-ink)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"}`}
           >
             {view.label}
           </button>

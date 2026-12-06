@@ -19,13 +19,13 @@ interface FileTableProps {
 }
 
 const categoryStyles: Record<Category, string> = {
-  large: "border-2 border-black",
-  old: "border-2 border-dashed border-black",
-  installer: "border-2 border-black bg-black text-white",
-  duplicate: "border-2 border-black underline underline-offset-2",
-  video: "border-2 border-black uppercase",
-  screenshot: "border-2 border-dashed border-black uppercase",
-  archive: "border-2 border-black bg-black text-white underline underline-offset-2",
+  large: "border-2 border-[var(--line)]",
+  old: "border-2 border-dashed border-[var(--line)]",
+  installer: "border-2 border-[var(--line)] bg-[var(--inverse)] text-[var(--inverse-ink)]",
+  duplicate: "border-2 border-[var(--line)] underline underline-offset-2",
+  video: "border-2 border-[var(--line)] uppercase",
+  screenshot: "border-2 border-dashed border-[var(--line)] uppercase",
+  archive: "border-2 border-[var(--line)] bg-[var(--inverse)] text-[var(--inverse-ink)] underline underline-offset-2",
 };
 
 function SortButton({
@@ -66,9 +66,9 @@ export function FileTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[880px] border-collapse text-left text-body text-black">
+      <table className="w-full min-w-[880px] border-collapse text-left text-body text-[var(--ink)]">
         <thead>
-          <tr className="border-b-2 border-black">
+          <tr className="border-b-2 border-[var(--line)]">
             <th className="w-10 py-3 pl-5 pr-2">
               <input
                 type="checkbox"
@@ -117,8 +117,8 @@ export function FileTable({
                   if ((event.target as HTMLElement).closest("input, button")) return;
                   onReveal(file.path);
                 }}
-                className={`border-b border-black hover:bg-black hover:text-white ${
-                  isSelected ? "bg-black text-white" : ""
+                className={`border-b border-[var(--line)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] ${
+                  isSelected ? "bg-[var(--inverse)] text-[var(--inverse-ink)]" : ""
                 }`}
               >
                 <td className="py-3 pl-5 pr-2 align-top">
@@ -145,7 +145,7 @@ export function FileTable({
                       onClick={() => onReveal(file.path)}
                       aria-label={`Show ${file.name} in Explorer`}
                       title="Show in Explorer"
-                      className="shrink-0 rounded-lg border-2 border-current p-1 hover:bg-black hover:text-white"
+                      className="shrink-0 rounded-lg border-2 border-current p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
                     >
                       <RevealIcon className="h-3.5 w-3.5" />
                     </button>

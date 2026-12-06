@@ -21,7 +21,7 @@ const filters: Array<{ key: CategoryFilter; short: string }> = [
 export function CategoryTabs({ active, counts, onSelect }: CategoryTabsProps) {
   return (
     <div
-      className="inline-flex max-w-full overflow-x-auto rounded-xl border-2 border-black bg-white"
+      className="inline-flex max-w-full overflow-x-auto rounded-xl border-2 border-[var(--line)] bg-[var(--surface)]"
       role="tablist"
       aria-label="Cleanup categories"
     >
@@ -38,8 +38,8 @@ export function CategoryTabs({ active, counts, onSelect }: CategoryTabsProps) {
             title={FILTER_LABELS[filter.key]}
             onClick={() => onSelect(filter.key)}
             className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-small ${
-              index > 0 ? "border-l-2 border-black" : ""
-            } ${isActive ? "bg-black text-white" : "bg-white text-black hover:bg-black hover:text-white"}`}
+              index > 0 ? "border-l-2 border-[var(--line)]" : ""
+            } ${isActive ? "bg-[var(--inverse)] text-[var(--inverse-ink)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"}`}
           >
             {filter.short}
             <span className="tabular-nums">{formatCount(counts[filter.key])}</span>

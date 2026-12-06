@@ -26,7 +26,7 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !cleaning) onCancel();
       }}
@@ -37,10 +37,10 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
-        className="w-full max-w-md rounded-2xl border-2 border-black bg-white p-5 text-black"
+        className="w-full max-w-md rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] p-5 text-[var(--ink)]"
       >
         <div className="flex items-start gap-4">
-          <div className="rounded-xl border-2 border-black p-3">
+          <div className="rounded-xl border-2 border-[var(--line)] p-3">
             <AlertIcon className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -56,7 +56,7 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
         </div>
 
         {files.length > 0 && (
-          <div className="mt-5 max-h-40 overflow-y-auto rounded-xl border-2 border-black p-3">
+          <div className="mt-5 max-h-40 overflow-y-auto rounded-xl border-2 border-[var(--line)] p-3">
             <p className="mb-2 text-caption font-normal uppercase tracking-wide">Selected files</p>
             <ul className="space-y-1.5">
               {files.slice(0, 6).map((file) => (
@@ -84,7 +84,7 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
             type="button"
             onClick={onCancel}
             disabled={cleaning}
-            className="rounded-xl border-2 border-black bg-white px-4 py-2.5 text-body font-normal text-black hover:bg-black hover:text-white disabled:cursor-not-allowed"
+            className="rounded-xl border-2 border-[var(--line)] bg-[var(--surface)] px-4 py-2.5 text-body font-normal text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed"
           >
             Cancel
           </button>
@@ -92,7 +92,7 @@ export function ConfirmDialog({ files, cleaning, onCancel, onConfirm }: ConfirmD
             type="button"
             onClick={onConfirm}
             disabled={cleaning || files.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2.5 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
           >
             {cleaning ? <SpinnerIcon className="h-4 w-4" /> : <TrashIcon className="h-4 w-4" />}
             {cleaning ? "Moving..." : "Move to Recycle Bin"}

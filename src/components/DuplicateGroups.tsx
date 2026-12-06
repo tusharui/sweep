@@ -30,7 +30,7 @@ export function DuplicateGroups({
 
   return (
     <div className="flex flex-col gap-4 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black pb-3 text-small text-black">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--line)] pb-3 text-small text-[var(--ink)]">
         <p className="tabular-nums">
           {formatCount(groups.length)} groups · {formatBytes(recoverableBytes)} can be recovered
         </p>
@@ -41,15 +41,15 @@ export function DuplicateGroups({
         const keptPath = keptPaths[group.hash] ?? group.recommendedPath;
 
         return (
-          <section key={group.hash} className="rounded-2xl border-2 border-black">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-black px-4 py-3">
-              <h3 className="text-title text-black">
+          <section key={group.hash} className="rounded-2xl border-2 border-[var(--line)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--line)] px-4 py-3">
+              <h3 className="text-title text-[var(--ink)]">
                 Group {index + 1} · {formatCount(group.files.length)} identical copies
               </h3>
-              <p className="text-small tabular-nums text-black">
+              <p className="text-small tabular-nums text-[var(--ink)]">
                 {formatBytes(group.size)} each · {formatBytes(group.recoverableBytes)} recoverable
               </p>
-              <p className="w-full text-caption text-black">
+              <p className="w-full text-caption text-[var(--ink)]">
                 Why suggested: a full content hash matched across all copies in this group.
               </p>
             </div>
@@ -66,8 +66,8 @@ export function DuplicateGroups({
                       if ((event.target as HTMLElement).closest("input, button")) return;
                       onReveal(file.path);
                     }}
-                    className={`flex flex-wrap items-center gap-3 border-b border-black px-4 py-3 last:border-b-0 ${
-                      isSelected ? "bg-black text-white" : "hover:bg-black hover:text-white"
+                    className={`flex flex-wrap items-center gap-3 border-b border-[var(--line)] px-4 py-3 last:border-b-0 ${
+                      isSelected ? "bg-[var(--inverse)] text-[var(--inverse-ink)]" : "hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
                     }`}
                   >
                     <input
@@ -93,7 +93,7 @@ export function DuplicateGroups({
                           onClick={() => onReveal(file.path)}
                           aria-label={`Show ${file.name} in Explorer`}
                           title="Show in Explorer"
-                          className="inline-flex shrink-0 rounded-lg border-2 border-current p-1 hover:bg-black hover:text-white"
+                          className="inline-flex shrink-0 rounded-lg border-2 border-current p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
                         >
                           <RevealIcon className="h-3.5 w-3.5" />
                         </button>
@@ -110,7 +110,7 @@ export function DuplicateGroups({
                       <button
                         type="button"
                         onClick={() => onKeep(group, file.path)}
-                        className="rounded-lg border-2 border-current px-2 py-1 text-caption hover:bg-white hover:text-black"
+                        className="rounded-lg border-2 border-current px-2 py-1 text-caption hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                       >
                         Keep this copy
                       </button>
@@ -123,8 +123,8 @@ export function DuplicateGroups({
         );
       })}
 
-      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white pt-3">
-        <p className="text-body text-black">
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--line)] bg-[var(--surface)] pt-3">
+        <p className="text-body text-[var(--ink)]">
           <span className="underline underline-offset-2">
             {formatCount(selectedFiles.length)} duplicates selected
           </span>{" "}
@@ -134,7 +134,7 @@ export function DuplicateGroups({
           type="button"
           onClick={onCleanup}
           disabled={selectedFiles.length === 0 || cleaning}
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2.5 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
         >
           <CopyIcon className="h-4 w-4" />
           Move duplicates to Recycle Bin

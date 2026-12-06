@@ -24,16 +24,16 @@ function ListRow({
   const Icon = protectedItem ? ShieldIcon : FolderIcon;
 
   return (
-    <li className="flex items-center gap-3 rounded-xl border-2 border-black px-3 py-2.5">
-      <Icon className="h-4 w-4 shrink-0 text-black" />
-      <span className="min-w-0 flex-1 truncate text-small text-black" title={value}>
+    <li className="flex items-center gap-3 rounded-xl border-2 border-[var(--line)] px-3 py-2.5">
+      <Icon className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+      <span className="min-w-0 flex-1 truncate text-small text-[var(--ink)]" title={value}>
         {value}
       </span>
       <button
         type="button"
         onClick={onRemove}
         aria-label={label}
-        className="rounded-lg border-2 border-black p-1 text-black hover:bg-black hover:text-white"
+        className="rounded-lg border-2 border-[var(--line)] p-1 text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
       >
         <CloseIcon className="h-3.5 w-3.5" />
       </button>
@@ -51,7 +51,7 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
   }, [settings]);
 
   function border(section: SettingsSection): string {
-    return focusSection === section ? "border-4 border-black" : "border-2 border-black";
+    return focusSection === section ? "border-4 border-[var(--line)]" : "border-2 border-[var(--line)]";
   }
 
   async function addFolderPaths() {
@@ -109,10 +109,10 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
 
   return (
     <div className="flex flex-col gap-5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-black pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--line)] pb-3">
         <div>
-          <h2 className="text-title text-black">Cleanup rules</h2>
-          <p className="mt-0.5 text-small text-black">
+          <h2 className="text-title text-[var(--ink)]">Cleanup rules</h2>
+          <p className="mt-0.5 text-small text-[var(--ink)]">
             Changes apply to common user folders only, never system areas.
           </p>
         </div>
@@ -120,23 +120,23 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
           type="button"
           onClick={() => onSave(draft)}
           disabled={saving}
-          className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
+          className="inline-flex items-center gap-2 rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
         >
           {saving ? "Saving..." : "Save settings"}
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="rounded-xl border-2 border-black px-3 py-2 text-small text-black">
+        <p role="alert" className="rounded-xl border-2 border-[var(--line)] px-3 py-2 text-small text-[var(--ink)]">
           {error}
         </p>
       )}
 
-      <section className={`rounded-2xl bg-white p-4 ${border("rules")}`}>
-        <h3 className="text-title text-black">Scan rules</h3>
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("rules")}`}>
+        <h3 className="text-title text-[var(--ink)]">Scan rules</h3>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-            <span className="text-small text-black">Large file threshold</span>
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-[var(--line)] p-4">
+            <span className="text-small text-[var(--ink)]">Large file threshold</span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -148,17 +148,17 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                     largeFileMb: Math.max(1, Number(event.target.value) || 1),
                   }))
                 }
-                className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+                className="w-24 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
               />
-              <span className="text-body text-black">MB or more</span>
+              <span className="text-body text-[var(--ink)]">MB or more</span>
             </span>
-            <span className="text-caption text-black">
+            <span className="text-caption text-[var(--ink)]">
               Files at or above this size are suggested as large files and large videos.
             </span>
           </label>
 
-          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-            <span className="text-small text-black">Older than</span>
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-[var(--line)] p-4">
+            <span className="text-small text-[var(--ink)]">Older than</span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -170,25 +170,25 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                     oldFileDays: Math.max(1, Number(event.target.value) || 1),
                   }))
                 }
-                className="w-24 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+                className="w-24 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
               />
-              <span className="text-body text-black">days</span>
+              <span className="text-body text-[var(--ink)]">days</span>
             </span>
-            <span className="text-caption text-black">
+            <span className="text-caption text-[var(--ink)]">
               Applies to old downloads, screenshots, and unused archives.
             </span>
           </label>
         </div>
       </section>
 
-      <section className={`rounded-2xl bg-white p-4 ${border("reminders")}`}>
-        <h3 className="text-title text-black">Reminders and storage alerts</h3>
-        <p className="mt-1 text-small text-black">
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("reminders")}`}>
+        <h3 className="text-title text-[var(--ink)]">Reminders and storage alerts</h3>
+        <p className="mt-1 text-small text-[var(--ink)]">
           Reminders open Sweep for review. Nothing is ever deleted automatically.
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-            <span className="text-small text-black">Scan reminder</span>
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-[var(--line)] p-4">
+            <span className="text-small text-[var(--ink)]">Scan reminder</span>
             <select
               value={draft.reminderFrequency}
               onChange={(event) =>
@@ -197,19 +197,19 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                   reminderFrequency: event.target.value as ReminderFrequency,
                 }))
               }
-              className="rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body text-black"
+              className="rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body text-[var(--ink)]"
             >
               <option value="off">Off</option>
               <option value="weekly">Weekly</option>
               <option value="monthly">Monthly</option>
             </select>
-            <span className="text-caption text-black">
+            <span className="text-caption text-[var(--ink)]">
               Shows a reminder in Sweep when it is time for another review.
             </span>
           </label>
 
-          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-black p-4">
-            <span className="text-small text-black">Alert when Downloads exceeds</span>
+          <label className="flex flex-col gap-1.5 rounded-2xl border-2 border-[var(--line)] p-4">
+            <span className="text-small text-[var(--ink)]">Alert when Downloads exceeds</span>
             <span className="flex items-center gap-2">
               <input
                 type="number"
@@ -222,22 +222,22 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                     storageAlertMb: Math.max(0, Number(event.target.value) || 0),
                   }))
                 }
-                className="w-28 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body tabular-nums text-black"
+                className="w-28 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
               />
-              <span className="text-body text-black">MB · 0 is off</span>
+              <span className="text-body text-[var(--ink)]">MB · 0 is off</span>
             </span>
-            <span className="text-caption text-black">
+            <span className="text-caption text-[var(--ink)]">
               Checks Downloads and Desktop when Sweep opens or finishes a scan.
             </span>
           </label>
         </div>
       </section>
 
-      <section className={`rounded-2xl bg-white p-4 ${border("reminders")}`}>
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("reminders")}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-title text-black">Desktop notifications</h3>
-            <p className="mt-1 text-small text-black">
+            <h3 className="text-title text-[var(--ink)]">Desktop notifications</h3>
+            <p className="mt-1 text-small text-[var(--ink)]">
               Optional review-only alerts. Clicking a notification returns you to Sweep for a scan;
               nothing is deleted automatically.
             </p>
@@ -251,10 +251,10 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                 desktopNotifications: !current.desktopNotifications,
               }))
             }
-            className={`rounded-xl border-2 border-black px-4 py-2 text-small ${
+            className={`rounded-xl border-2 border-[var(--line)] px-4 py-2 text-small ${
               draft.desktopNotifications
-                ? "bg-black text-white"
-                : "bg-white text-black hover:bg-black hover:text-white"
+                ? "bg-[var(--inverse)] text-[var(--inverse-ink)]"
+                : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
             }`}
           >
             {draft.desktopNotifications ? "On" : "Off"}
@@ -262,15 +262,15 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
         </div>
       </section>
 
-      <section className={`rounded-2xl bg-white p-4 ${border("exclusions")}`}>
-        <h3 className="text-title text-black">Never scan these folders</h3>
-        <p className="mt-1 text-small text-black">
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("exclusions")}`}>
+        <h3 className="text-title text-[var(--ink)]">Never scan these folders</h3>
+        <p className="mt-1 text-small text-[var(--ink)]">
           Excluded folders and everything inside them stay out of scan results and suggestions.
         </p>
         <button
           type="button"
           onClick={() => void addFolderPaths()}
-          className="mt-3 inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-black px-3 py-2 text-small font-normal text-black hover:bg-black hover:text-white"
+          className="mt-3 inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-[var(--line)] px-3 py-2 text-small font-normal text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
         >
           <FolderIcon className="h-4 w-4" />
           Add folders
@@ -291,13 +291,13 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
           ))}
         </ul>
         {draft.excludedFolders.length === 0 && (
-          <p className="mt-3 text-caption text-black">No excluded folders yet.</p>
+          <p className="mt-3 text-caption text-[var(--ink)]">No excluded folders yet.</p>
         )}
       </section>
 
-      <section className={`rounded-2xl bg-white p-4 ${border("exclusions")}`}>
-        <h3 className="text-title text-black">Never suggest these file types</h3>
-        <p className="mt-1 text-small text-black">
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("exclusions")}`}>
+        <h3 className="text-title text-[var(--ink)]">Never suggest these file types</h3>
+        <p className="mt-1 text-small text-[var(--ink)]">
           Enter extensions such as <span className="underline underline-offset-2">psd</span> or{" "}
           <span className="underline underline-offset-2">.psd</span>.
         </p>
@@ -313,12 +313,12 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
             }}
             placeholder="Extension"
             aria-label="Excluded file extension"
-            className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-body text-black"
+            className="min-w-0 flex-1 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body text-[var(--ink)]"
           />
           <button
             type="button"
             onClick={addExtension}
-            className="inline-flex items-center gap-1 rounded-xl border-2 border-black px-3 py-1.5 text-small font-normal text-black hover:bg-black hover:text-white"
+            className="inline-flex items-center gap-1 rounded-xl border-2 border-[var(--line)] px-3 py-1.5 text-small font-normal text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
           >
             <PlusIcon className="h-3.5 w-3.5" />
             Add
@@ -342,19 +342,19 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
           ))}
         </ul>
         {draft.excludedExtensions.length === 0 && (
-          <p className="mt-3 text-caption text-black">No excluded file types yet.</p>
+          <p className="mt-3 text-caption text-[var(--ink)]">No excluded file types yet.</p>
         )}
       </section>
 
-      <section className={`rounded-2xl bg-white p-4 ${border("protected")}`}>
-        <h3 className="text-title text-black">Protected files</h3>
-        <p className="mt-1 text-small text-black">
+      <section className={`rounded-2xl bg-[var(--surface)] p-4 ${border("protected")}`}>
+        <h3 className="text-title text-[var(--ink)]">Protected files</h3>
+        <p className="mt-1 text-small text-[var(--ink)]">
           Protected files are never scanned or suggested for cleanup.
         </p>
         <button
           type="button"
           onClick={() => void addProtectedFiles()}
-          className="mt-3 inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-black px-3 py-2 text-small font-normal text-black hover:bg-black hover:text-white"
+          className="mt-3 inline-flex items-center gap-2 rounded-xl border-2 border-dashed border-[var(--line)] px-3 py-2 text-small font-normal text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
         >
           <ShieldIcon className="h-4 w-4" />
           Add protected files
@@ -376,16 +376,16 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
           ))}
         </ul>
         {draft.protectedPaths.length === 0 && (
-          <p className="mt-3 text-caption text-black">No protected files yet.</p>
+          <p className="mt-3 text-caption text-[var(--ink)]">No protected files yet.</p>
         )}
       </section>
 
-      <div className="flex justify-end border-t-2 border-black pt-4">
+      <div className="flex justify-end border-t-2 border-[var(--line)] pt-4">
         <button
           type="button"
           onClick={() => onSave(draft)}
           disabled={saving}
-          className="rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
+          className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2.5 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
         >
           {saving ? "Saving..." : "Save settings"}
         </button>

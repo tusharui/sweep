@@ -103,9 +103,9 @@ function Placeholder({
 }) {
   return (
     <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 px-6 text-center">
-      <div className="rounded-2xl border-2 border-black p-4 text-black">{icon}</div>
-      <p className="text-title text-black">{title}</p>
-      <p className="max-w-sm text-body text-black">{description}</p>
+      <div className="rounded-2xl border-2 border-[var(--line)] p-4 text-[var(--ink)]">{icon}</div>
+      <p className="text-title text-[var(--ink)]">{title}</p>
+      <p className="max-w-sm text-body text-[var(--ink)]">{description}</p>
       {action}
     </div>
   );
@@ -691,22 +691,22 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-black">
+    <div className="min-h-screen bg-[var(--surface)] text-[var(--ink)]">
       <div className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-5 py-6 lg:px-8">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-black bg-white px-4 py-3">
+        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5" aria-hidden="true">
-              <span className="h-3 w-3 rounded-full border-2 border-black" />
-              <span className="h-3 w-3 rounded-full border-2 border-black" />
-              <span className="h-3 w-3 rounded-full bg-black" />
+              <span className="h-3 w-3 rounded-full border-2 border-[var(--line)]" />
+              <span className="h-3 w-3 rounded-full border-2 border-[var(--line)]" />
+              <span className="h-3 w-3 rounded-full bg-[var(--inverse)]" />
             </div>
-            <div className="h-7 w-px bg-black" />
-            <div className="grid h-9 w-9 place-items-center rounded-xl border-2 border-black bg-black text-white">
+            <div className="h-7 w-px bg-[var(--inverse)]" />
+            <div className="grid h-9 w-9 place-items-center rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] text-[var(--inverse-ink)]">
               <ShieldIcon className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-headline font-normal tracking-tight text-black">Sweep</h1>
-              <p className="text-small text-black">
+              <h1 className="text-headline font-normal tracking-tight text-[var(--ink)]">Sweep</h1>
+              <p className="text-small text-[var(--ink)]">
                 Find the biggest space-wasters and clean them up safely.
               </p>
             </div>
@@ -715,12 +715,12 @@ function App() {
             <button
               type="button"
               onClick={() => setInfoOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1.5 text-small font-normal text-black hover:bg-black hover:text-white"
+              className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--line)] px-3 py-1.5 text-small font-normal text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
             >
               <ShieldIcon className="h-4 w-4" />
               Help / About
             </button>
-            <div className="inline-flex items-center gap-2 rounded-full border-2 border-black px-3 py-1.5 text-small font-normal text-black">
+            <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--line)] px-3 py-1.5 text-small font-normal text-[var(--ink)]">
               <ShieldIcon className="h-4 w-4" />
               Recycle Bin only — no permanent delete
             </div>
@@ -731,7 +731,7 @@ function App() {
           <div
             role="alert"
             aria-live="assertive"
-            className="flex items-start gap-3 rounded-xl border-2 border-black px-4 py-3 text-body font-normal text-black"
+            className="flex items-start gap-3 rounded-xl border-2 border-[var(--line)] px-4 py-3 text-body font-normal text-[var(--ink)]"
           >
             <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
             <span className="flex-1">{error}</span>
@@ -739,7 +739,7 @@ function App() {
               type="button"
               onClick={() => setError(null)}
               aria-label="Dismiss error"
-              className="rounded-lg border-2 border-black p-1 hover:bg-black hover:text-white"
+              className="rounded-lg border-2 border-[var(--line)] p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -750,7 +750,7 @@ function App() {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-start gap-3 rounded-xl border-2 border-dashed border-black px-4 py-3 text-body text-black"
+            className="flex items-start gap-3 rounded-xl border-2 border-dashed border-[var(--line)] px-4 py-3 text-body text-[var(--ink)]"
           >
             <CheckIcon className="mt-0.5 h-5 w-5 shrink-0" />
             <span className="flex-1">{notice}</span>
@@ -758,7 +758,7 @@ function App() {
               type="button"
               onClick={() => setNotice(null)}
               aria-label="Dismiss notice"
-              className="rounded-lg border-2 border-black p-1 hover:bg-black hover:text-white"
+              className="rounded-lg border-2 border-[var(--line)] p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -798,7 +798,7 @@ function App() {
         )}
 
         {appState?.lastScan && scanState === "ready" && (
-          <div className="rounded-xl border-2 border-dashed border-black px-4 py-2.5 text-small text-black">
+          <div className="rounded-xl border-2 border-dashed border-[var(--line)] px-4 py-2.5 text-small text-[var(--ink)]">
             Previous results from {formatDateTime(appState.lastScan.timestamp)} ·{" "}
             {formatCount(appState.lastScan.result.scannedFiles)} files checked
           </div>
@@ -808,8 +808,8 @@ function App() {
           <div
             role="status"
             aria-live="polite"
-            className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-body font-normal text-black ${
-              cleanupResult.failed.length > 0 ? "border-dashed border-black" : "border-black"
+            className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3 text-body font-normal text-[var(--ink)] ${
+              cleanupResult.failed.length > 0 ? "border-dashed border-[var(--line)]" : "border-[var(--line)]"
             }`}
           >
             {cleanupResult.failed.length > 0 ? (
@@ -843,7 +843,7 @@ function App() {
               type="button"
               onClick={() => setCleanupResult(null)}
               aria-label="Dismiss cleanup result"
-              className="rounded-lg border-2 border-black p-1 hover:bg-black hover:text-white"
+              className="rounded-lg border-2 border-[var(--line)] p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
             >
               <CloseIcon className="h-4 w-4" />
             </button>
@@ -913,11 +913,11 @@ function App() {
             </div>
 
             {view === "clean" && (
-              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-black bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-black px-5 py-4">
+              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)]">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[var(--line)] px-5 py-4">
                   <div>
-                    <h2 className="text-title font-normal text-black">Cleanup candidates</h2>
-                    <p className="mt-0.5 text-small text-black">
+                    <h2 className="text-title font-normal text-[var(--ink)]">Cleanup candidates</h2>
+                    <p className="mt-0.5 text-small text-[var(--ink)]">
                       Review each file and why it matched before choosing. Double-click a row or
                       use the folder icon to show it in Explorer.
                     </p>
@@ -944,9 +944,9 @@ function App() {
                       aria-live="polite"
                       className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center"
                     >
-                      <SpinnerIcon className="h-8 w-8 text-black" />
-                      <p className="text-title text-black">Scanning your folders...</p>
-                      <p className="text-body text-black">
+                      <SpinnerIcon className="h-8 w-8 text-[var(--ink)]" />
+                      <p className="text-title text-[var(--ink)]">Scanning your folders...</p>
+                      <p className="text-body text-[var(--ink)]">
                         {formatCount(progress.scannedFiles)} files checked ·{" "}
                         {formatCount(progress.candidates)} candidates found
                       </p>
@@ -965,7 +965,7 @@ function App() {
                         <button
                           type="button"
                           onClick={() => void runScan()}
-                          className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black"
+                          className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                         >
                           Try again
                         </button>
@@ -999,8 +999,8 @@ function App() {
                 </div>
 
                 {scanState === "ready" && files.length > 0 && (
-                  <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-black bg-white px-5 py-3">
-                    <p className="text-body text-black">
+                  <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--line)] bg-[var(--surface)] px-5 py-3">
+                    <p className="text-body text-[var(--ink)]">
                       <span className="font-normal">
                         {formatCount(selectedFiles.length)} selected
                       </span>{" "}
@@ -1010,7 +1010,7 @@ function App() {
                       type="button"
                       onClick={() => requestCleanup("clean")}
                       disabled={selectedFiles.length === 0 || cleaning}
-                      className="inline-flex items-center gap-2 rounded-xl border-2 border-black bg-black px-4 py-2.5 text-body font-normal text-white hover:bg-white hover:text-black disabled:cursor-not-allowed disabled:border-dashed disabled:bg-white disabled:text-black"
+                      className="inline-flex items-center gap-2 rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2.5 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:border-dashed disabled:bg-[var(--surface)] disabled:text-[var(--ink)]"
                     >
                       <TrashIcon className="h-4 w-4" />
                       Move selected to Recycle Bin
@@ -1021,16 +1021,16 @@ function App() {
             )}
 
             {view === "duplicates" && (
-              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-black bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-black px-5 py-4">
+              <section className="flex min-h-[420px] flex-col overflow-hidden rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)]">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[var(--line)] px-5 py-4">
                   <div>
-                    <h2 className="text-title font-normal text-black">Duplicate files</h2>
-                    <p className="mt-0.5 text-small text-black">
+                    <h2 className="text-title font-normal text-[var(--ink)]">Duplicate files</h2>
+                    <p className="mt-0.5 text-small text-[var(--ink)]">
                       Identical content, grouped for careful review. Double-click a row or use the
                       folder icon to show it in Explorer.
                     </p>
                   </div>
-                  <p className="text-small tabular-nums text-black">
+                  <p className="text-small tabular-nums text-[var(--ink)]">
                     {formatCount(duplicateGroups.length)} groups · {formatBytes(duplicateBytes)}{" "}
                     recoverable
                   </p>
@@ -1051,9 +1051,9 @@ function App() {
                       aria-live="polite"
                       className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 text-center"
                     >
-                      <SpinnerIcon className="h-8 w-8 text-black" />
-                      <p className="text-title text-black">Comparing file contents...</p>
-                      <p className="text-body text-black">
+                      <SpinnerIcon className="h-8 w-8 text-[var(--ink)]" />
+                      <p className="text-title text-[var(--ink)]">Comparing file contents...</p>
+                      <p className="text-body text-[var(--ink)]">
                         {formatCount(progress.scannedFiles)} files checked
                       </p>
                     </div>
@@ -1068,7 +1068,7 @@ function App() {
                         <button
                           type="button"
                           onClick={() => void runScan()}
-                          className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body font-normal text-white hover:bg-white hover:text-black"
+                          className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2 text-body font-normal text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                         >
                           Try again
                         </button>
@@ -1101,13 +1101,13 @@ function App() {
             )}
 
             {view === "history" && (
-              <section className="overflow-hidden rounded-2xl border-2 border-black bg-white">
+              <section className="overflow-hidden rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)]">
                 <HistoryView history={history} onClear={() => void clearHistory()} />
               </section>
             )}
 
             {view === "settings" && (
-              <section className="overflow-hidden rounded-2xl border-2 border-black bg-white">
+              <section className="overflow-hidden rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)]">
                 <SettingsView
                   settings={settings}
                   saving={savingSettings}

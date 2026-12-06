@@ -21,9 +21,9 @@ export function PresetBar({ presets, busy, onRun, onSave, onDelete }: PresetBarP
   }
 
   return (
-    <section className="rounded-2xl border-2 border-black bg-white p-5">
-      <h2 className="text-title font-normal text-black">Quick scan</h2>
-      <p className="mt-1 text-small text-black">
+    <section className="rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] p-5">
+      <h2 className="text-title font-normal text-[var(--ink)]">Quick scan</h2>
+      <p className="mt-1 text-small text-[var(--ink)]">
         One click starts a review scan with these folders and rules.
       </p>
 
@@ -34,7 +34,7 @@ export function PresetBar({ presets, busy, onRun, onSave, onDelete }: PresetBarP
               type="button"
               onClick={() => onRun(preset)}
               disabled={busy}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border-2 border-black bg-white px-3 py-2.5 text-left hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:border-dashed"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border-2 border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-left hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed disabled:border-dashed"
             >
               <SearchIcon className="h-4 w-4 shrink-0" />
               <span className="min-w-0 flex-1">
@@ -48,7 +48,7 @@ export function PresetBar({ presets, busy, onRun, onSave, onDelete }: PresetBarP
                 onClick={() => onDelete(preset.id)}
                 disabled={busy}
                 aria-label={`Delete preset ${preset.name}`}
-                className="rounded-xl border-2 border-black p-2 hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:border-dashed"
+                className="rounded-xl border-2 border-[var(--line)] p-2 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed disabled:border-dashed"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>
@@ -57,8 +57,8 @@ export function PresetBar({ presets, busy, onRun, onSave, onDelete }: PresetBarP
         ))}
       </div>
 
-      <div className="mt-4 border-t-2 border-black pt-4">
-        <p className="text-caption text-black">Save your current folders and rules as a preset.</p>
+      <div className="mt-4 border-t-2 border-[var(--line)] pt-4">
+        <p className="text-caption text-[var(--ink)]">Save your current folders and rules as a preset.</p>
         <div className="mt-2 flex gap-2">
           <input
             value={name}
@@ -72,13 +72,13 @@ export function PresetBar({ presets, busy, onRun, onSave, onDelete }: PresetBarP
             placeholder="Preset name"
             aria-label="Preset name"
             disabled={busy}
-            className="min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 py-1.5 text-small text-black"
+            className="min-w-0 flex-1 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-small text-[var(--ink)]"
           />
           <button
             type="button"
             onClick={submit}
             disabled={busy || name.trim().length === 0}
-            className="inline-flex items-center gap-1 rounded-xl border-2 border-black px-2.5 py-1.5 text-small hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:border-dashed"
+            className="inline-flex items-center gap-1 rounded-xl border-2 border-[var(--line)] px-2.5 py-1.5 text-small hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed disabled:border-dashed"
           >
             <PlusIcon className="h-3.5 w-3.5" />
             Save

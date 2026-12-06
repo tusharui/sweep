@@ -65,7 +65,7 @@ export function InfoDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--scrim)] p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -76,12 +76,12 @@ export function InfoDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="info-title"
-        className="flex max-h-[88vh] w-full max-w-xl flex-col rounded-2xl border-2 border-black bg-white p-5"
+        className="flex max-h-[88vh] w-full max-w-xl flex-col rounded-2xl border-2 border-[var(--line)] bg-[var(--surface)] p-5"
       >
-        <div className="flex items-start justify-between gap-3 border-b-2 border-black pb-3">
+        <div className="flex items-start justify-between gap-3 border-b-2 border-[var(--line)] pb-3">
           <div className="flex items-center gap-2">
             <ShieldIcon className="h-5 w-5" />
-            <h2 id="info-title" className="text-title text-black">
+            <h2 id="info-title" className="text-title text-[var(--ink)]">
               Help and about Sweep
             </h2>
           </div>
@@ -89,13 +89,13 @@ export function InfoDialog({
             type="button"
             onClick={onClose}
             aria-label="Close help"
-            className="rounded-lg border-2 border-black p-1 hover:bg-black hover:text-white"
+            className="rounded-lg border-2 border-[var(--line)] p-1 hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
           >
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-3 inline-flex overflow-hidden rounded-xl border-2 border-black" role="tablist">
+        <div className="mt-3 inline-flex overflow-hidden rounded-xl border-2 border-[var(--line)]" role="tablist">
           {(
             [
               ["how", "How it works"],
@@ -109,8 +109,8 @@ export function InfoDialog({
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`px-3 py-1.5 text-small ${index > 0 ? "border-l-2 border-black" : ""} ${
-                tab === key ? "bg-black text-white" : "bg-white text-black hover:bg-black hover:text-white"
+              className={`px-3 py-1.5 text-small ${index > 0 ? "border-l-2 border-[var(--line)]" : ""} ${
+                tab === key ? "bg-[var(--inverse)] text-[var(--inverse-ink)]" : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
               }`}
             >
               {label}
@@ -120,7 +120,7 @@ export function InfoDialog({
 
         <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
           {tab === "how" && (
-            <div className="space-y-3 text-body text-black">
+            <div className="space-y-3 text-body text-[var(--ink)]">
               <p>Sweep helps you recover space without risky automatic deletion.</p>
               <ol className="list-inside list-decimal space-y-1.5">
                 <li>Choose folders or start a one-click preset.</li>
@@ -128,7 +128,7 @@ export function InfoDialog({
                 <li>You review every file and decide what to move.</li>
                 <li>Selected files go to the Recycle Bin or Trash and can be restored.</li>
               </ol>
-              <p className="rounded-xl border-2 border-black px-3 py-2 text-small">
+              <p className="rounded-xl border-2 border-[var(--line)] px-3 py-2 text-small">
                 Sweep never touches system folders, cloud storage, or files you exclude or protect.
                 Reminders and alerts only ask you to review — they never delete anything.
               </p>
@@ -138,9 +138,9 @@ export function InfoDialog({
           {tab === "categories" && (
             <ul className="space-y-2">
               {categoryOrder.map((category) => (
-                <li key={category} className="rounded-xl border-2 border-black px-3 py-2">
-                  <p className="text-body text-black">{CATEGORY_LABELS[category]}</p>
-                  <p className="mt-0.5 text-caption text-black">
+                <li key={category} className="rounded-xl border-2 border-[var(--line)] px-3 py-2">
+                  <p className="text-body text-[var(--ink)]">{CATEGORY_LABELS[category]}</p>
+                  <p className="mt-0.5 text-caption text-[var(--ink)]">
                     {CATEGORY_EXPLANATIONS[category]}
                   </p>
                 </li>
@@ -149,8 +149,8 @@ export function InfoDialog({
           )}
 
           {tab === "about" && (
-            <div className="space-y-3 text-body text-black">
-              <div className="rounded-xl border-2 border-black px-3 py-2">
+            <div className="space-y-3 text-body text-[var(--ink)]">
+              <div className="rounded-xl border-2 border-[var(--line)] px-3 py-2">
                 <p>Sweep {diagnostics?.appVersion ?? "unknown version"}</p>
                 <p className="mt-0.5 text-caption">
                   {diagnostics ? `${diagnostics.os} (${diagnostics.arch})` : "Diagnostics unavailable"}
@@ -165,7 +165,7 @@ export function InfoDialog({
                   type="button"
                   onClick={onCheckUpdates}
                   disabled={updating}
-                  className="rounded-xl border-2 border-black px-3 py-1.5 text-small hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:border-dashed"
+                  className="rounded-xl border-2 border-[var(--line)] px-3 py-1.5 text-small hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed disabled:border-dashed"
                 >
                   {updating ? "Checking..." : "Check for updates"}
                 </button>
@@ -174,7 +174,7 @@ export function InfoDialog({
                     type="button"
                     onClick={onInstallUpdate}
                     disabled={updating}
-                    className="inline-flex items-center gap-1 rounded-xl border-2 border-black bg-black px-3 py-1.5 text-small text-white hover:bg-white hover:text-black disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1 rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-3 py-1.5 text-small text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)] disabled:cursor-not-allowed"
                   >
                     <CheckIcon className="h-3.5 w-3.5" />
                     Install {availableVersion}
@@ -183,7 +183,7 @@ export function InfoDialog({
                 <button
                   type="button"
                   onClick={openIssues}
-                  className="rounded-xl border-2 border-black px-3 py-1.5 text-small hover:bg-black hover:text-white"
+                  className="rounded-xl border-2 border-[var(--line)] px-3 py-1.5 text-small hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)]"
                 >
                   Report an issue
                 </button>
@@ -191,7 +191,7 @@ export function InfoDialog({
                   type="button"
                   onClick={copyDiagnostics}
                   disabled={!diagnostics}
-                  className="rounded-xl border-2 border-black px-3 py-1.5 text-small hover:bg-black hover:text-white disabled:cursor-not-allowed disabled:border-dashed"
+                  className="rounded-xl border-2 border-[var(--line)] px-3 py-1.5 text-small hover:bg-[var(--inverse)] hover:text-[var(--inverse-ink)] disabled:cursor-not-allowed disabled:border-dashed"
                 >
                   Copy diagnostics
                 </button>
@@ -200,7 +200,7 @@ export function InfoDialog({
                 <p
                   role="status"
                   aria-live="polite"
-                  className="rounded-xl border-2 border-dashed border-black px-3 py-2 text-small"
+                  className="rounded-xl border-2 border-dashed border-[var(--line)] px-3 py-2 text-small"
                 >
                   {updateMessage}
                 </p>
@@ -213,11 +213,11 @@ export function InfoDialog({
           )}
         </div>
 
-        <div className="mt-4 flex justify-end border-t-2 border-black pt-3">
+        <div className="mt-4 flex justify-end border-t-2 border-[var(--line)] pt-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border-2 border-black bg-black px-4 py-2 text-body text-white hover:bg-white hover:text-black"
+            className="rounded-xl border-2 border-[var(--line)] bg-[var(--inverse)] px-4 py-2 text-body text-[var(--inverse-ink)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
           >
             Done
           </button>
