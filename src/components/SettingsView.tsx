@@ -45,10 +45,13 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
   const [draft, setDraft] = useState<Settings>(settings);
   const [extensionInput, setExtensionInput] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const settingsKey = JSON.stringify(settings);
 
   useEffect(() => {
     setDraft(settings);
-  }, [settings]);
+    // Only reset the draft when saved values actually change, not on every AppState object.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsKey]);
 
   function border(section: SettingsSection): string {
     return focusSection === section ? "border-4 border-[var(--line)]" : "border-2 border-[var(--line)]";
@@ -141,11 +144,12 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
               <input
                 type="number"
                 min={1}
+                step={1}
                 value={draft.largeFileMb}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    largeFileMb: Math.max(1, Number(event.target.value) || 1),
+                    largeFileMb: Math.max(1, Math.round(Number(event.target.value) || 1)),
                   }))
                 }
                 className="w-24 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
@@ -163,11 +167,12 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
               <input
                 type="number"
                 min={1}
+                step={1}
                 value={draft.oldFileDays}
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    oldFileDays: Math.max(1, Number(event.target.value) || 1),
+                    oldFileDays: Math.max(1, Math.round(Number(event.target.value) || 1)),
                   }))
                 }
                 className="w-24 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
@@ -219,7 +224,7 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    storageAlertMb: Math.max(0, Number(event.target.value) || 0),
+                    storageAlertMb: Math.max(0, Math.round(Number(event.target.value) || 0)),
                   }))
                 }
                 className="w-28 rounded-lg border-2 border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-body tabular-nums text-[var(--ink)]"
