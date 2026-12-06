@@ -29,6 +29,7 @@ import { FileTable } from "./components/FileTable";
 import { SettingsView } from "./components/SettingsView";
 import { SummaryCard } from "./components/SummaryCard";
 import { ViewTabs } from "./components/ViewTabs";
+import { ThemeToggle, type Theme } from "./components/ThemeToggle";
 import { defaultDuplicateSelection, keptPathsFrom } from "./lib/duplicates";
 import { formatBytes, formatCount, formatDateTime } from "./lib/format";
 import { applyPresetRules } from "./lib/presets";
@@ -90,6 +91,12 @@ function toMessage(error: unknown): string {
   }
 }
 
+function getInitialTheme(): Theme {
+  const stored = localStorage.getItem("sweep-theme");
+  if (stored === "light" || stored === "dark") return stored;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 function Placeholder({
   icon,
   title,
@@ -113,6 +120,7 @@ function Placeholder({
 
 function App() {
   const [view, setView] = useState<ViewKey>("clean");
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [folders, setFolders] = useState<string[]>([]);
   const [defaultFolders, setDefaultFolders] = useState<string[]>([]);
   const [appState, setAppState] = useState<AppState | null>(null);
@@ -147,6 +155,11 @@ function App() {
 
   const settings = appState?.settings ?? defaultSettings;
   const history = appState?.history ?? [];
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    localStorage.setItem("sweep-theme", theme);
+  }, [theme]);
 
   async function refreshState() {
     const state = await invoke<AppState>("get_app_state");
@@ -712,6 +725,10 @@ function App() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <ThemeToggle
+              theme={theme}
+              onToggle={() => setTheme((current) => (current === "dark" ? "light" : "dark"))}
+            />
             <button
               type="button"
               onClick={() => setInfoOpen(true)}
