@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+:root {
+  --app-bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #000000;
+  --line: #000000;
+  --inverse: #000000;
+  --inverse-ink: #ffffff;
+  --scrim: #000000;
+}
+
+.dark {
+  --app-bg: #0a0a0a;
+  --surface: #141414;
+  --ink: #f2f2f2;
+  --line: #f2f2f2;
+  --inverse: #f2f2f2;
+  --inverse-ink: #0a0a0a;
+  --scrim: #000000;
+}
+
 @theme {
   --font-sans: "SF Pro Rounded", "SF Pro Text", -apple-system, BlinkMacSystemFont,
     "Helvetica Neue", Inter, "Segoe UI", Arial, sans-serif;
@@ -20,7 +40,7 @@
 
 @layer base {
   html {
-    @apply bg-white font-sans text-body text-black antialiased;
+    @apply bg-[var(--app-bg)] font-sans text-body text-[var(--ink)] antialiased;
 
     font-synthesis: none;
     font-feature-settings: "kern" 1, "liga" 1;
@@ -35,12 +55,12 @@
   }
 
   input::placeholder {
-    color: black;
+    color: var(--ink);
   }
 
   select {
-    color: black;
-    background-color: white;
+    color: var(--ink);
+    background-color: var(--surface);
   }
 }
 
