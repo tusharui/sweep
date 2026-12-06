@@ -545,10 +545,10 @@ function App() {
   async function finishOnboarding() {
     try {
       setAppState(await invoke<AppState>("complete_onboarding"));
+      setOnboardingOpen(false);
     } catch (reason) {
       setError(toMessage(reason));
     }
-    setOnboardingOpen(false);
   }
 
   function openSettings(section: SettingsSection) {
