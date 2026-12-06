@@ -59,12 +59,20 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
 
-      - name: Upload stable download links
+      - name: Upload all release artifacts
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+
+          files=()
+          while IFS= read -r -d '' file; do
+            files+=("$file")
+          done < <(find src-tauri/target/release/bundle -type f -print0)
+
+          gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber
+
           nsis="$(find src-tauri/target/release/bundle/nsis -name '*-setup.exe' -print -quit)"
           msi="$(find src-tauri/target/release/bundle/msi -name '*.msi' -print -quit)"
           gh release upload "${{ github.ref_name }}" \
