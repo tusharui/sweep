@@ -108,4 +108,6 @@ More documentation:
 
 ## License
 
-See the repository for license information.
+MIT — see [LICENSE](LICENSE).
+
+[Code signing policy](CODE_SIGNING_POLICY.md) describes how release artifacts are signed.
