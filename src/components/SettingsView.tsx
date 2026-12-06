@@ -49,8 +49,6 @@ export function SettingsView({ settings, saving, focusSection, onSave }: Setting
 
   useEffect(() => {
     setDraft(settings);
-    // Only reset the draft when saved values actually change, not on every AppState object.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsKey]);
 
   function border(section: SettingsSection): string {

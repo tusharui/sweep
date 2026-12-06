@@ -141,7 +141,8 @@ function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<SettingsSection | null>(null);
   const [storageAlert, setStorageAlert] = useState<StorageAlert | null>(null);
-  const [dismissedReminder, setDismissedReminder] = useState<string | null>(null);
+  const [dismissedReminders, setDismissedReminders] = useState<Set<string>>(new Set());
+  const [restoredFromLastScan, setRestoredFromLastScan] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [cleanupResult, setCleanupResult] = useState<CleanupResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -210,6 +211,7 @@ function App() {
           setDuplicateSelected(defaultDuplicateSelection(result.duplicateGroups));
           setKeptByGroup(keptPathsFrom(result.duplicateGroups));
           setScanState("ready");
+          setRestoredFromLastScan(true);
         }
 
         if (!state.onboardingDone) setOnboardingOpen(true);
@@ -266,10 +268,7 @@ function App() {
     [history],
   );
 
-  const lastScanAt = useMemo(
-    () => history.find((entry) => entry.kind === "scan")?.timestamp ?? 0,
-    [history],
-  );
+  const lastScanAt = appState?.lastScan?.timestamp ?? 0;
 
   const reminderDue = useMemo(
     () => isReminderDue(settings.reminderFrequency, lastScanAt),
@@ -280,17 +279,17 @@ function App() {
     if (!settings.desktopNotifications || !appState) return;
 
     async function notifyOnce(key: string, title: string, body: string) {
-      if (notifiedRef.current.has(key) || dismissedReminder === key) return;
+      if (notifiedRef.current.has(key) || dismissedReminders.has(key)) return;
       notifiedRef.current.add(key);
 
       try {
         await invoke("notify_review", { title, body });
       } catch {
-        // Notifications are optional; a failed notification never affects cleanup.
+        return;
       }
     }
 
-    if (reminderDue && dismissedReminder !== "scan") {
+    if (reminderDue && !dismissedReminders.has("scan")) {
       void notifyOnce(
         "scan",
         "Sweep review reminder",
@@ -308,7 +307,7 @@ function App() {
     }
   }, [
     appState,
-    dismissedReminder,
+    dismissedReminders,
     lastScanAt,
     reminderDue,
     settings.desktopNotifications,
@@ -401,7 +400,12 @@ function App() {
     });
   }, [files, activeCategory, sortBy]);
 
+  function dismissReminder(key: string) {
+    setDismissedReminders((current) => new Set(current).add(key));
+  }
+
   function clearResults() {
+    setRestoredFromLastScan(false);
     setFiles([]);
     setDuplicateGroups([]);
     setSummary(null);
@@ -460,6 +464,7 @@ function App() {
     }
 
     scanningRef.current = true;
+    setRestoredFromLastScan(false);
     setScanState("scanning");
     setError(null);
     setNotice(null);
@@ -791,7 +796,7 @@ function App() {
           </div>
         )}
 
-        {reminderDue && dismissedReminder !== "scan" && (
+        {reminderDue && !dismissedReminders.has("scan") && (
           <ReminderBanner
             kind="scan"
             title="Time for a quick review"
@@ -802,30 +807,30 @@ function App() {
             }
             actionLabel="Run Quick Cleanup"
             onAction={() => {
-              setDismissedReminder("scan");
+              dismissReminder("scan");
               runPreset(builtinPresets[0]);
             }}
-            onDismiss={() => setDismissedReminder("scan")}
+            onDismiss={() => dismissReminder("scan")}
             disabled={scanState === "scanning" || cleaning}
           />
         )}
 
-        {storageAlert && dismissedReminder !== `storage:${storageAlert.folder}` && (
+        {storageAlert && !dismissedReminders.has(`storage:${storageAlert.folder}`) && (
           <ReminderBanner
             kind="storage"
             title={`${storageAlert.folder} is growing`}
             description={`${formatBytes(storageAlert.bytes)} in use · alert at ${formatBytes(storageAlert.thresholdBytes)}`}
             actionLabel="Review with Quick Cleanup"
             onAction={() => {
-              setDismissedReminder(`storage:${storageAlert.folder}`);
+              dismissReminder(`storage:${storageAlert.folder}`);
               runPreset(builtinPresets[0]);
             }}
-            onDismiss={() => setDismissedReminder(`storage:${storageAlert.folder}`)}
+            onDismiss={() => dismissReminder(`storage:${storageAlert.folder}`)}
             disabled={scanState === "scanning" || cleaning}
           />
         )}
 
-        {appState?.lastScan && scanState === "ready" && (
+        {appState?.lastScan && scanState === "ready" && restoredFromLastScan && (
           <div className="rounded-xl border-2 border-dashed border-[var(--line)] px-4 py-2.5 text-small text-[var(--ink)]">
             Previous results from {formatDateTime(appState.lastScan.timestamp)} ·{" "}
             {formatCount(appState.lastScan.result.scannedFiles)} files checked
