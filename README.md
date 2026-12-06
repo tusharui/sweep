@@ -126,6 +126,7 @@ Diagnostics never include personal file names or paths.
 - [Release process](docs/RELEASING.md)
 - [Package manager metadata](docs/PACKAGE_MANAGERS.md)
 - [Code signing policy](CODE_SIGNING_POLICY.md)
+- [Agent setup](AGENTS.md)
 
 ## Contributing
 
