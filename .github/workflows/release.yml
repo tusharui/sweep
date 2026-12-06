@@ -59,6 +59,18 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
 
+      - name: Upload stable download links
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          nsis="$(find src-tauri/target/release/bundle/nsis -name '*-setup.exe' -print -quit)"
+          msi="$(find src-tauri/target/release/bundle/msi -name '*.msi' -print -quit)"
+          gh release upload "${{ github.ref_name }}" \
+            "$nsis#Sweep-latest-x64-setup.exe" \
+            "$msi#Sweep-latest-x64.msi" --clobber
+
       - name: Create checksums
         shell: bash
         run: |
