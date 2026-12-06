@@ -7,7 +7,7 @@ interface SummaryCardProps {
 
 const toneStyles = {
   plain: "text-black",
-  accent: "text-black underline underline-offset-4",
+  accent: "text-black",
   success: "text-black font-normal",
 } as const;
 
