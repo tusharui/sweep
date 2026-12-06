@@ -845,31 +845,81 @@ async fn move_to_trash(paths: Vec<String>) -> Result<CleanupResult, String> {
         .map_err(|error| error.to_string())?
 }
 
+fn path_within_roots(path: &Path, roots: &[PathBuf]) -> bool {
+    let Ok(path) = fs::canonicalize(path) else {
+        return false;
+    };
+
+    roots.iter().any(|root| {
+        fs::canonicalize(root)
+            .map(|root| path.starts_with(&root))
+            .unwrap_or(false)
+    })
+}
+
 fn trash_blocking(paths: Vec<String>) -> Result<CleanupResult, String> {
-    let settings = load_state().settings;
+    let state = load_state();
+    let settings = state.settings;
+    let roots: Vec<PathBuf> = state
+        .last_scan
+        .as_ref()
+        .map(|scan| scan.folders.iter().map(PathBuf::from).collect())
+        .filter(|folders: &Vec<PathBuf>| !folders.is_empty())
+        .unwrap_or_else(|| default_folders().into_iter().map(PathBuf::from).collect());
+
     let mut seen = HashSet::new();
     let mut moved = 0usize;
     let mut freed_bytes = 0u64;
     let mut failed = Vec::new();
 
     for path in paths {
-        let check = match check_cleanup_path(&path, &mut seen, &settings) {
+        let canonical = match fs::canonicalize(&path) {
+            Ok(canonical) => canonical,
+            Err(error) => {
+                failed.push(TrashFailure {
+                    path,
+                    error: error.to_string(),
+                });
+                continue;
+            }
+        };
+        let path_string = canonical.to_string_lossy().into_owned();
+        let check = match check_cleanup_path(&path_string, &mut seen, &settings) {
             Some(check) => check,
             None => continue,
         };
 
         match check {
             CleanupCheck::Skip { path, error } => failed.push(TrashFailure { path, error }),
-            CleanupCheck::Ready { path, size } => match trash::delete(&path) {
-                Ok(()) => {
-                    moved += 1;
-                    freed_bytes += size;
+            CleanupCheck::Ready { .. } => {
+                if !path_within_roots(&canonical, &roots) {
+                    failed.push(TrashFailure {
+                        path: path_string,
+                        error: "Path is outside the folders scanned by Sweep".to_string(),
+                    });
+                    continue;
                 }
-                Err(error) => failed.push(TrashFailure {
-                    path: path.to_string_lossy().into_owned(),
-                    error: error.to_string(),
-                }),
-            },
+
+                if !canonical.is_file() {
+                    failed.push(TrashFailure {
+                        path: path_string,
+                        error: "File no longer exists or is not a regular file".to_string(),
+                    });
+                    continue;
+                }
+
+                let size = fs::metadata(&canonical).map(|meta| meta.len()).unwrap_or(0);
+                match trash::delete(&canonical) {
+                    Ok(()) => {
+                        moved += 1;
+                        freed_bytes += size;
+                    }
+                    Err(error) => failed.push(TrashFailure {
+                        path: path_string,
+                        error: error.to_string(),
+                    }),
+                }
+            }
         }
     }
 
@@ -1091,6 +1141,18 @@ mod tests {
 
         assert_eq!(hash_file(&first).unwrap(), hash_file(&second).unwrap());
         assert_ne!(hash_file(&first).unwrap(), hash_file(&third).unwrap());
+    }
+
+    #[test]
+    fn trash_scope_rejects_paths_outside_scanned_folders() {
+        let folder = TempFolder::new();
+        let other = TempFolder::new();
+        let inside = folder.write("inside.txt", "payload");
+        let outside = other.write("outside.txt", "payload");
+        let roots = vec![folder.0.clone()];
+
+        assert!(path_within_roots(&inside, &roots));
+        assert!(!path_within_roots(&outside, &roots));
     }
 
     #[test]
