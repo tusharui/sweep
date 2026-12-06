@@ -332,13 +332,11 @@ fn record_history_in(state: &mut AppState, kind: &str, files: usize, failed: usi
     state.history.truncate(100);
 }
 
-fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) {
-    let Ok(_guard) = STATE_LOCK.lock() else {
-        return;
-    };
+fn record_history(kind: &str, files: usize, failed: usize, freed_bytes: u64) -> Result<(), String> {
+    let _guard = STATE_LOCK.lock().map_err(|error| error.to_string())?;
     let mut state = load_state();
     record_history_in(&mut state, kind, files, failed, freed_bytes);
-    let _ = save_state(&state);
+    save_state(&state)
 }
 
 #[tauri::command]
@@ -598,7 +596,9 @@ fn scan_blocking(
             folders: folders.clone(),
             result: stored,
         });
-        let _ = save_state(&state);
+        save_state(&state).map_err(|error| {
+            format!("Scan completed but results could not be saved: {}", error)
+        })?;
     }
 
     Ok(ScanResult {
@@ -983,7 +983,9 @@ fn trash_blocking(paths: Vec<String>) -> Result<CleanupResult, String> {
     }
 
     if moved > 0 {
-        record_history("cleanup", moved, failed.len(), freed_bytes);
+        record_history("cleanup", moved, failed.len(), freed_bytes).map_err(|error| {
+            format!("Files were moved but history could not be saved: {}", error)
+        })?;
     }
 
     Ok(CleanupResult {
