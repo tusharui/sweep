@@ -529,7 +529,10 @@ fn scan_blocking(
                     &app,
                     scanned_files,
                     scanned_bytes,
-                    records.len(),
+                    records
+                        .iter()
+                        .filter(|file| !file.categories.is_empty())
+                        .count(),
                     skipped,
                     folder,
                 );
@@ -541,7 +544,10 @@ fn scan_blocking(
             &app,
             scanned_files,
             scanned_bytes,
-            records.len(),
+            records
+                .iter()
+                .filter(|file| !file.categories.is_empty())
+                .count(),
             skipped,
             folder,
         );
@@ -616,7 +622,10 @@ fn categorize(
 ) -> Vec<String> {
     let mut categories = Vec::new();
     let large_bytes = settings.large_file_mb.saturating_mul(1024 * 1024);
-    let old_seconds = (settings.old_file_days * 24 * 60 * 60) as i64;
+    let old_seconds = settings
+        .old_file_days
+        .saturating_mul(24 * 60 * 60)
+        .min(i64::MAX as u64) as i64;
     let is_old = modified_at > 0 && now.saturating_sub(modified_at) >= old_seconds;
 
     if size >= large_bytes {
@@ -688,7 +697,7 @@ fn find_duplicates(
                     return None;
                 }
 
-                hash_file(Path::new(&records[index].path))
+                hash_file(Path::new(&records[index].path), cancel)
                     .ok()
                     .map(|hash| (index, hash))
             })
@@ -741,12 +750,16 @@ fn find_duplicates(
     groups
 }
 
-fn hash_file(path: &Path) -> Result<String, String> {
+fn hash_file(path: &Path, cancel: &AtomicBool) -> Result<String, String> {
     let mut file = fs::File::open(path).map_err(|error| error.to_string())?;
     let mut hasher = blake3::Hasher::new();
     let mut buffer = vec![0u8; 1024 * 1024];
 
     loop {
+        if cancel.load(Ordering::SeqCst) {
+            return Err("Hashing cancelled".to_string());
+        }
+
         let read = file.read(&mut buffer).map_err(|error| error.to_string())?;
         if read == 0 {
             break;
@@ -1202,8 +1215,18 @@ mod tests {
         let second = folder.write("two.bin", "same content");
         let third = folder.write("three.bin", "other content");
 
-        assert_eq!(hash_file(&first).unwrap(), hash_file(&second).unwrap());
-        assert_ne!(hash_file(&first).unwrap(), hash_file(&third).unwrap());
+        let active = AtomicBool::new(false);
+        assert_eq!(
+            hash_file(&first, &active).unwrap(),
+            hash_file(&second, &active).unwrap()
+        );
+        assert_ne!(
+            hash_file(&first, &active).unwrap(),
+            hash_file(&third, &active).unwrap()
+        );
+
+        let cancelled = AtomicBool::new(true);
+        assert!(hash_file(&first, &cancelled).is_err());
     }
 
     #[test]
